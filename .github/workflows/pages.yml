@@ -26,6 +26,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Smoke test (production build in a real browser)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run smoke --workspace airport-idle-web
       - uses: actions/upload-pages-artifact@v3
         with:
           path: services/airport-idle-web/dist
