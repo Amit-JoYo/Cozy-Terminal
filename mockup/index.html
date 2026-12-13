@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cozy Terminal — playable mockup v3</title>
+<style>
+:root{
+  --primary:#1F7A8C; --accent:#F2A541; --surface:#FBF6EC; --raised:#FFFDF8; --sunken:#F3EBDA;
+  --text:#26323B; --muted:#6B7A86; --border:#E4D9C3; --ok:#2E8B57; --warn:#C77D0A; --bad:#C8472F;
+  --r-sm:8px; --r-md:14px; --sh:0 2px 8px rgba(60,45,20,.10);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--text);font:14px/1.5 Nunito,"Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+header.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;padding:8px 18px;background:var(--raised);border-bottom:1px solid var(--border);box-shadow:var(--sh)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px}
+.brand .logo{width:32px;height:32px;border-radius:9px;background:var(--primary);color:#fff;display:grid;place-items:center}
+.brand small{color:var(--muted);font-weight:600;font-size:12px;margin-left:4px}
+.kpis{display:flex;flex-wrap:wrap;gap:8px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:4px 12px;min-width:100px}
+.kpi span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.kpi b{font-size:17px;line-height:1.2}
+.kpi small{color:var(--ok);font-weight:700;font-size:11px;margin-left:4px}
+.kpi.coins b{color:#9a5b00}
+.daybar{height:4px;border-radius:9px;background:var(--border);overflow:hidden;margin-top:2px}
+.daybar i{display:block;height:100%;width:0;background:var(--primary)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:14px;max-width:1700px;margin:14px auto;padding:0 14px}
+@media(max-width:1100px){main{grid-template-columns:1fr}}
+.canvaswrap{position:relative;border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden;box-shadow:var(--sh);background:#cfd8b8}
+canvas{display:block;width:100%;height:auto}
+#paused{position:absolute;inset:0;display:none;place-items:center;background:rgba(38,50,59,.35);color:#fff;font-size:30px;font-weight:800;letter-spacing:.1em}
+#toasts{position:absolute;left:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.toast{background:var(--text);color:#fff;padding:6px 12px;border-radius:var(--r-sm);font-weight:600;box-shadow:var(--sh);animation:fade 3.8s forwards}
+@keyframes fade{0%{opacity:0;transform:translateY(6px)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn{font:inherit;font-weight:700;font-size:13px;padding:6px 14px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--raised);color:var(--text);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.btn:hover:not(:disabled){border-color:var(--primary)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.on{background:var(--accent);border-color:var(--accent)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.tip{flex:1;min-width:220px;color:var(--muted);font-weight:600;display:flex;gap:6px;align-items:center}
+.tip svg{color:var(--accent)}
+.cabin{margin-top:10px;background:var(--raised);border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden;box-shadow:var(--sh)}
+.cabhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--border);background:var(--sunken)}
+.cabhead b{font-size:13px}
+.cabhead .btn{padding:2px 10px;font-size:12px}
+.cabhead span.st{margin-left:auto;color:var(--muted);font-size:12px;font-weight:700}
+.panel{background:var(--raised);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--sh);overflow:hidden;align-self:start}
+.tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--border);background:var(--sunken)}
+.tabs.sub{background:transparent;padding:0 6px}
+.tab{flex:1;font:inherit;font-weight:700;font-size:12.5px;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:9px 6px;cursor:pointer;white-space:nowrap}
+.tab.on{color:var(--primary);border-bottom-color:var(--primary);background:var(--raised)}
+.pane{padding:12px;display:none}
+.pane.on{display:block}
+.st{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:var(--r-md);padding:8px 10px;margin-bottom:7px;background:var(--surface)}
+.st .ic{width:32px;height:32px;border-radius:50%;background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--primary);display:grid;place-items:center}
+.st .meta{flex:1;min-width:0}
+.st .meta small{display:block;color:var(--muted);font-size:12px}
+.bar{height:5px;background:var(--border);border-radius:9px;margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .25s,background .25s}
+.badge{padding:2px 9px;border-radius:99px;font-size:11px;font-weight:800;background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok);white-space:nowrap}
+.badge.warn{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn)}
+.badge.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.badge.neutral{background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:10px}
+.card{border:1px solid var(--border);border-radius:var(--r-md);padding:9px;background:var(--surface);display:flex;flex-direction:column;gap:5px}
+.card h4{margin:0;font-size:13.5px}
+.card p{margin:0;font-size:12px;color:var(--muted);flex:1}
+.card .media{height:42px;border-radius:var(--r-sm);background:var(--sunken);border:1px solid var(--border);display:grid;place-items:center;color:color-mix(in srgb,var(--text) 35%,transparent)}
+.card .media svg{width:24px;height:24px}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:700}
+.card.locked{opacity:.65}
+.empty{margin:12px;border:1px solid var(--border);border-radius:var(--r-md);padding:26px 16px;text-align:center;background:var(--surface)}
+.empty .ei{width:52px;height:52px;border-radius:50%;margin:0 auto 8px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--primary)}
+.empty p{color:var(--muted);margin:4px 0 0}
+.kpirow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--border);font-size:13px}
+th{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--sunken)}
+label.f{display:flex;flex-direction:column;gap:3px;margin-bottom:10px;font-weight:700;font-size:13px}
+label.f small{font-weight:500;color:var(--muted)}
+select,textarea{font:inherit;padding:6px 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text)}
+textarea{width:100%;min-height:60px;font:11px/1.3 Consolas,monospace;margin-top:8px}
+.err{display:none;gap:8px;padding:10px;border-radius:var(--r-md);background:color-mix(in srgb,var(--bad) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--bad) 35%,var(--border));margin-bottom:10px;font-size:13px}
+.err svg{color:var(--bad)}
+.legend{font-size:12px;color:var(--muted);margin:6px 0}
+.cambar{position:absolute;left:10px;top:10px;display:flex;gap:4px;flex-wrap:wrap}.cambar .btn{padding:4px 9px;font-size:12px;background:rgba(255,255,255,.88)}#c{cursor:grab;touch-action:none}
+#feed{list-style:none;margin:6px 0 0;padding:0;font-size:12.5px}
+#feed li{padding:3px 0;border-bottom:1px dashed var(--border);color:var(--text)}
+#feed li small{color:var(--muted);margin-right:6px}
+h5{margin:10px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M10.2 21l1.8-6 4.2-2.2L21 8.5a1.6 1.6 0 0 0-2.3-2.3l-4.3 4.8-6.8-2-1.4 1.4 5 3-2 2.6-3-.4L5 16l3.5 1.5z"/></svg></div>Cozy Terminal<small>Pinewood Regional · playable mockup v3</small></div>
+  <div class="kpis">
+    <div class="kpi coins"><span>Coins</span><b id="kCoins">0</b><small id="kRate"></small></div>
+    <div class="kpi"><span>Passengers today</span><b id="kPax">0</b></div>
+    <div class="kpi"><span>Avg wait</span><b id="kWait">0m 00s</b></div>
+    <div class="kpi"><span>Satisfaction</span><b id="kSat">90%</b></div>
+    <div class="kpi"><span id="kDay">Day 1</span><b id="kLvl">Terminal Lv 1</b><div class="daybar"><i id="dayFill"></i></div></div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="canvaswrap">
+      <canvas id="c" width="1200" height="680"></canvas>
+      <div class="cambar" id="camBar"><button class="btn" data-view="land">Landside</button><button class="btn" data-view="term">Terminal</button><button class="btn" data-view="gates">Gates</button><button class="btn" data-view="rwy">Runway</button><button class="btn" data-view="all">Whole airport</button><button class="btn" data-view="home" title="Home">Reset view</button></div>
+      <div id="paused">PAUSED</div>
+      <div id="toasts"></div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="bPause" title="Space"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Pause</span></button>
+      <button class="btn on" data-speed="1">1x</button>
+      <button class="btn" data-speed="2">2x</button>
+      <button class="btn" data-speed="4">4x</button>
+      <div class="tip"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.4 1 2.5h6c0-1.1.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span id="tip"></span></div>
+    </div>
+    <div class="cabin">
+      <div class="cabhead"><b>Boarding view</b><span id="cabTabs"></span><span class="st" id="cabStatus"></span></div>
+      <canvas id="cab" width="1200" height="180"></canvas>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <nav class="tabs" id="tabs">
+      <button class="tab on" data-p="flow">Airport</button>
+      <button class="tab" data-p="up">Build</button>
+      <button class="tab" data-p="rep">Reports</button>
+      <button class="tab" data-p="set">Settings</button>
+    </nav>
+
+    <div class="pane on" id="p-flow">
+      <div id="cards"></div>
+      <h5>Arrivals feed</h5>
+      <ul id="feed"></ul>
+      <p class="legend">Map: drag to pan, scroll to zoom, WASD/arrows to move, click a stand to watch its boarding, click the minimap to jump.</p>
+<p class="legend">Curb → Check-in → Security → one shared snake line → first free lane → Shops → Gate holdroom → Boarding queue → Jet bridge → Cabin. Queues glow red at a bottleneck; impatient passengers turn red and leave.</p>
+    </div>
+
+    <div class="pane" id="p-up">
+      <div class="tabs sub" id="upTabs"></div>
+      <div id="upBody"></div>
+    </div>
+
+    <div class="pane" id="p-rep">
+      <div class="kpirow">
+        <div class="kpi"><span>Best day</span><b id="rBest">—</b></div>
+        <div class="kpi"><span>Passengers</span><b id="rPax">0</b></div>
+        <div class="kpi"><span>Lifetime coins</span><b id="rCoins">0</b></div>
+      </div>
+      <table><thead><tr><th>Day</th><th>Pax</th><th>Coins</th><th>Avg wait</th><th>Missed</th></tr></thead><tbody id="rBody"></tbody></table>
+    </div>
+
+    <div class="pane" id="p-set">
+      <div class="err" id="impErr"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><div><b>Couldn't import save</b><div id="impMsg"></div></div></div>
+      <label class="f">Autosave every<select id="sAuto"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="0">Off</option></select></label>
+      <label class="f">Reduced motion<select id="sMotion"><option value="0">Off</option><option value="1">On</option></select><small>Stops passenger bobbing and floating coin text</small></label>
+      <label class="f">Offline earnings (experiment)<select id="sOffline"><option value="0">Off</option><option value="1">On</option></select><small>While closed you earn ~40% of your recent rate, up to 30 min.</small></label>
+      <p class="legend" id="savedAt"></p>
+      <div class="controls">
+        <button class="btn" id="bSave">Save now</button>
+        <button class="btn" id="bExport">Export</button>
+        <button class="btn" id="bImport">Import</button>
+        <button class="btn danger" id="bReset">Reset game</button>
+      </div>
+      <textarea id="io" placeholder="Export puts your save JSON here. Paste a save here and press Import."></textarea>
+    </div>
+  </aside>
+</main>
+
+<script src="data.js"></script>
+<script src="sim.js"></script>
+<script src="planes.js"></script>
+<script src="render-bg.js"></script>
+<script src="render.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

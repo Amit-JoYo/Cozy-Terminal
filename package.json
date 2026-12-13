@@ -1,0 +1,10 @@
+{
+  "name": "airport-idle",
+  "private": true,
+  "workspaces": ["services/*"],
+  "scripts": {
+    "dev": "npm run dev --workspace airport-idle-web",
+    "build": "npm run build --workspace airport-idle-web",
+    "test": "npm test --workspace airport-idle-web"
+  }
+}

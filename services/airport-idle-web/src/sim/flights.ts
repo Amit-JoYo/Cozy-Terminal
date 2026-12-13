@@ -1,0 +1,111 @@
+import { clamp, dist, intIn } from './util';
+import { doorPt, follow, gqSlot, inboundPath, newPlane, outboundPath, P, pushbackPath, rotPt, seatX, seatY, standC } from './planes';
+import { PLANE_SCALE, seatMul, lv } from './stats';
+import type { Gate, Pax } from './types';
+import type { World } from './world';
+
+export const LIVERY = ['#1F7A8C', '#F2A541', '#C8472F', '#6A4C93', '#2E8B57', '#1982C4'];
+
+function makeOrder(w: World, cap: number): number[] {
+  const a = [...Array(cap).keys()];
+  for (let i = a.length - 1; i > 0; i--) { const j = intIn(w.rng, 0, i);[a[i], a[j]] = [a[j], a[i]]; }
+  if (lv(w.ap.up, 'zones')) a.sort((x, y) => Math.floor(y / 4) - Math.floor(x / 4));
+  return a;
+}
+function depart(w: World, g: Gate, after: () => void) {
+  follow(g.plane!, pushbackPath(w.lay, g), { rev: true, done: pl => {
+    g.plane = null; after();
+    follow(pl, outboundPath(w.lay, g), { free: true, done: q => { q.dead = true; } });
+  } });
+}
+function pay(w: World, p: Pax, g: Gate) {
+  const q = clamp(1 - Math.max(0, p.age - 80) / 200, .5, 1), c = standC(w.lay, g);
+  const lucky = w.rng() < w.st.lucky, fare = w.st.fare * seatMul(w.st, p.seat) * q * (p.transfer ? 1.15 : 1) * (lucky ? 5 : 1);
+  w.pay(fare, 'gate', c.x, c.y, lucky ? '#d4a017' : seatMul(w.st, p.seat) > 1 ? '#6a4c93' : '#9a5b00'); if (p.transfer) w.hooks.track('transfer');
+  w.hooks.sfx('coin'); w.served(p.age, q);
+}
+function enterCabin(p: Pax, g: Gate) { p.dead = true; p.boarding = null; Object.assign(p, { cs: 'aisle', cx: 250, cy: 90 }); g.cab.push(p); }
+function cabinStep(w: World, g: Gate, dt: number) {
+  let ahead: Pax | null = null;
+  for (const c of g.cab) {
+    c.age += dt;
+    if (c.cs === 'aisle') {
+      const tx = seatX(c.seat, g.cap / 4), maxX = ahead ? ahead.cx! - 15 : 1e9, nx = Math.min(tx, c.cx! + 60 * dt, maxX);
+      if (nx > c.cx!) c.cx = nx;
+      if (c.cx! >= tx - .5) { c.cs = 'stow'; c.ts = .9; }
+      ahead = c;
+    } else if (c.cs === 'stow') { c.ts! -= dt; if (c.ts! <= 0) c.cs = 'seatin'; ahead = c; }
+    else if (c.cs === 'seatin') {
+      const ty = seatY(c.seat), d = ty - c.cy!, stp = 55 * dt;
+      if (Math.abs(d) <= stp) { c.cy = ty; c.cs = 'seated'; g.seated++; pay(w, c, g); } else c.cy! += Math.sign(d) * stp;
+    }
+  }
+}
+
+/** Gate cycle: away -> arriving -> boarding -> closing -> pushback -> away. Storms hold landings and departures. */
+export function runGates(w: World, dt: number) {
+  const { lay, st } = w;
+  for (const g of w.gates) {
+    g.t -= dt;
+    g.br = clamp(g.br + (g.state === 'boarding' ? 1.2 : -1.2) * dt, 0, 1);
+    if (g.state === 'away') {
+      if (w.storm) { g.t = Math.max(g.t, 1 + g.i * 3); continue; }
+      if (g.t <= 0) {
+        g.state = 'arriving'; g.kind = st.kind; g.scale = PLANE_SCALE[st.kind];
+        g.plane = newPlane(LIVERY[g.i % LIVERY.length], inboundPath(lay, g), () => {
+          Object.assign(g, { state: 'boarding', t: 8 + st.cap, called: 0, seated: 0, cap: st.cap, call: 0, cab: [], scanning: null }); g.order = makeOrder(w, g.cap);
+        }, st.kind);
+        w.planes.push(g.plane);
+      }
+    } else if (g.state === 'boarding') {
+      if (g.br < 1) continue;
+      g.call -= dt;
+      const open = g.t > 0 || (g.called === 0 && g.t > -20); // an empty gate waits a little longer for passengers
+      if (open && g.called < g.cap && g.hall.length && g.gq.length < 5 && g.call <= 0) {
+        const p = g.hall.shift()!; p.st = 'gq'; p.seat = g.order[g.called++]; g.gq.push(p); g.call = .35;
+      }
+      if (!g.scanning && g.gq.length && dist(g.gq[0], gqSlot(lay, g, 0)) < 5) { g.scanning = g.gq[0]; g.scan = w.rng() < st.inst.gate ? .05 : st.agentT; if (g.scan < .1) w.floater(g.gq[0].x, g.gq[0].y - 14, 'zip', '#2e8b57'); }
+      if (g.scanning) {
+        g.scan -= dt;
+        if (g.scan <= 0) {
+          const p = g.scanning; g.scanning = null; g.gq.shift(); p.boarding = g;
+          w.walk(p, [P(lay, g, 60, -50), rotPt(lay, g), doorPt(lay, g)], q => enterCabin(q, g));
+        }
+      }
+      cabinStep(w, g, dt);
+      const busy = g.gq.length || g.cab.some(c => c.cs !== 'seated') || w.pax.some(p => p.boarding === g);
+      if ((!open || g.seated >= g.cap) && !busy) { g.state = 'closing'; w.hooks.track('flight'); w.say(`Flight from ${g.name} departing with ${g.seated} passengers`); w.hooks.sfx('chime'); }
+    } else if (g.state === 'closing') {
+      if (g.br <= 0 && !w.storm) { g.state = 'pushback'; depart(w, g, () => { g.state = 'away'; g.t = st.gateWait; }); }
+    }
+  }
+}
+
+/** Connecting flights at the transfer stand: passengers skip check-in but still go through security. */
+export function runArrival(w: World, dt: number) {
+  const a = w.arrival; if (!a) return;
+  const { lay } = w;
+  a.t -= dt; a.br = clamp(a.br + (a.state === 'deplane' ? 1.2 : -1.2) * dt, 0, 1);
+  if (a.state === 'away') {
+    if (w.storm) { a.t = Math.max(a.t, 1 + a.i * 3); return; }
+    if (a.t <= 0) {
+      a.state = 'arriving'; a.kind = w.st.kind; a.scale = PLANE_SCALE[a.kind];
+      a.plane = newPlane(LIVERY[5], inboundPath(lay, a), () => {
+        const ar = w.st.arr.xfer; a.state = 'deplane'; a.n = Math.max(1, Math.round(intIn(w.rng, ar.min, ar.max) * ar.size)); a.emit = .3; a.party = w.newParty(a.n);
+        w.say(`Connecting flight parked at A1: ${a.n} transfer passengers`); w.hooks.toast(`Connecting flight arrived with ${a.n} passengers`); w.hooks.sfx('chime');
+      }, a.kind);
+      w.planes.push(a.plane);
+    }
+  } else if (a.state === 'deplane') {
+    if (a.br < 1) return;
+    a.emit -= dt;
+    if (a.n > 0 && a.emit <= 0) {
+      const d = doorPt(lay, a), p = w.newPax(d.x, d.y, a.party!, true);
+      w.walk(p, [rotPt(lay, a), P(lay, a, 60, -50), P(lay, a, 60, -8), ...w.transferRoute()], w.joinSec);
+      w.pax.push(p); a.n--; a.emit = .45;
+    }
+    if (a.n === 0 && a.emit < -1.2) a.state = 'closing';
+  } else if (a.state === 'closing') {
+    if (a.br <= 0 && !w.storm) { a.state = 'pushback'; depart(w, a, () => { a.state = 'away'; a.t = w.st.arr.xfer.every * (.9 + w.rng() * .2); }); }
+  }
+}

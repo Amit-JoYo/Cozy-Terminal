@@ -1,0 +1,207 @@
+import Phaser from 'phaser';
+import type { GameStore } from '../state/store';
+import type { Gate, Pax, Vehicle } from '../sim/types';
+import type { Station } from '../sim/config';
+import { clamp, fmtShort } from '../sim/util';
+import { P, rotPt } from '../sim/planes';
+import { SS, bridgeCabTex, deskTex, gseTex, kioskTex, laneTex, personTex, shopTex, vehicleTex } from './sprites';
+
+export interface Hot { x: number; y: number; w: number; h: number; tab: string }
+const C = (h: string) => parseInt(h.slice(1), 16);
+const PRICE_TAB: Record<string, string> = { desk: 'Check-in', kiosk: 'Check-in', lane: 'Security', priority: 'Security', gate: 'Gates', transfer: 'Flights' };
+
+/** Small pool of Phaser Text objects so labels are cheap to update every frame. */
+class Labels {
+  private map = new Map<string, Phaser.GameObjects.Text>(); private used = new Set<string>();
+  constructor(private scene: Phaser.Scene) {}
+  put(key: string, text: string, x: number, y: number, o: { size?: number; color?: string; scale?: number; alpha?: number; origin?: number; wrap?: number } = {}) {
+    let t = this.map.get(key);
+    if (!t) { t = this.scene.add.text(0, 0, text, { fontFamily: 'system-ui, Segoe UI, sans-serif', fontStyle: '800', fontSize: '12px', color: '#26323b', resolution: 2 }).setDepth(6); this.map.set(key, t); }
+    if (t.text !== text) t.setText(text);
+    t.setFontSize(o.size ?? 12).setColor(o.color ?? '#26323b').setScale(o.scale ?? 1).setAlpha(o.alpha ?? 1).setOrigin(o.origin ?? .5).setWordWrapWidth(o.wrap ?? 0).setPosition(x, y).setVisible(true);
+    this.used.add(key); return t;
+  }
+  end() { for (const [k, t] of this.map) if (!this.used.has(k)) t.setVisible(false); this.used.clear(); }
+  clear() { for (const t of this.map.values()) t.destroy(); this.map.clear(); }
+}
+
+/** Pool of Phaser Images keyed by what they show. Anything not drawn in a frame is destroyed. */
+class Sprites {
+  private map = new Map<string, Phaser.GameObjects.Image>(); private used = new Set<string>();
+  constructor(private scene: Phaser.Scene) {}
+  put(key: string, tex: string, x: number, y: number, o: { rot?: number; depth?: number; alpha?: number; tint?: number; scale?: number; origin?: number } = {}) {
+    let im = this.map.get(key);
+    if (!im) { im = this.scene.add.image(0, 0, tex); this.map.set(key, im); }
+    if (im.texture.key !== tex) im.setTexture(tex);
+    im.setOrigin(o.origin ?? .5).setPosition(x, y).setRotation(o.rot ?? 0).setScale((o.scale ?? 1) / SS).setDepth(o.depth ?? 2).setAlpha(o.alpha ?? 1);
+    if (o.tint !== undefined) im.setTint(o.tint); else im.clearTint();
+    this.used.add(key); return im;
+  }
+  end() { for (const [k, im] of this.map) if (!this.used.has(k)) { im.destroy(); this.map.delete(k); } this.used.clear(); }
+  clear() { for (const im of this.map.values()) im.destroy(); this.map.clear(); }
+}
+
+export class Renderer {
+  private sp: Sprites; private look = new Map<number, { x: number; y: number; rot: number; dist: number }>();
+  private gSt: Phaser.GameObjects.Graphics; private gGate: Phaser.GameObjects.Graphics; private gMob: Phaser.GameObjects.Graphics; private gTop: Phaser.GameObjects.Graphics;
+  private labels: Labels; hot: Hot[] = []; private mid = false; private far = false;
+  constructor(private scene: Phaser.Scene, private store: GameStore) {
+    this.gSt = scene.add.graphics().setDepth(1.5); this.gGate = scene.add.graphics().setDepth(4); this.gMob = scene.add.graphics().setDepth(5.2); this.gTop = scene.add.graphics().setDepth(5.5);
+    this.labels = new Labels(scene); this.sp = new Sprites(scene);
+  }
+  destroy() { this.gSt.destroy(); this.gGate.destroy(); this.gMob.destroy(); this.gTop.destroy(); this.labels.clear(); this.sp.clear(); }
+
+  private fillRR(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, r: number, col: string, a = 1) { g.fillStyle(C(col), a); g.fillRoundedRect(x, y, w, h, r); }
+  private dot(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, col: string, a = 1) { g.fillStyle(C(col), a); g.fillCircle(x, y, r); }
+  private ring(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, f: number) {
+    g.lineStyle(3, 0x2e8b57, 1); g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(f, 0, 1), false); g.strokePath();
+  }
+  private staff(_g: Phaser.GameObjects.Graphics, x: number, y: number, rot = 0) { this.sp.put('staff' + Math.round(x) + '_' + Math.round(y), personTex(this.scene, '#F2A541', Math.round(x) % 3, Math.round(y) % 3, 2, 0), x, y, { rot, depth: 1.4 }); }
+  private price(id: string) { const s = this.store.upgradeState(id); return s.locked ? `Lv ${s.u.unlock}` : fmtShort(s.cost) + ' coins'; }
+  private ghost(key: string, x: number, y: number, w: number, h: number, label: string, sub: string, id: string, k: number) {
+    const g = this.gSt; this.fillRR(g, x, y, w, h, 6, '#fbf6ec', .55);
+    g.lineStyle(1.6, 0xa8966b, 1);
+    const seg = (x1: number, y1: number, x2: number, y2: number) => {
+      const len = Math.hypot(x2 - x1, y2 - y1), n = Math.floor(len / 10);
+      for (let i = 0; i < n; i += 2) { g.beginPath(); g.moveTo(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n); g.lineTo(x1 + (x2 - x1) * (i + 1) / n, y1 + (y2 - y1) * (i + 1) / n); g.strokePath(); }
+    };
+    seg(x, y, x + w, y); seg(x + w, y, x + w, y + h); seg(x + w, y + h, x, y + h); seg(x, y + h, x, y);
+    if (this.far) { this.labels.put(key + 'a', '', x, y, { alpha: 0 }); this.labels.put(key + 'b', '', x, y, { alpha: 0 }); this.hot.push({ x, y, w, h, tab: PRICE_TAB[id] ?? 'Shops' }); return; }
+    this.labels.put(key + 'a', label, x + w / 2, y + h / 2 - 7 * k, { size: 11 * k, color: '#7d6c44' });
+    this.labels.put(key + 'b', sub, x + w / 2, y + h / 2 + 8 * k, { size: 10 * k, color: '#7d6c44' });
+    this.hot.push({ x, y, w, h, tab: PRICE_TAB[id] ?? 'Shops' });
+  }
+  private pill(key: string, x: number, y: number, text: string, col: string, k: number) {
+    const t = this.labels.put(key, text, x, y, { size: 11 * k, color: '#ffffff' }), w = t.width + 12 * k, h = 18 * k;
+    this.fillRR(this.gTop, x - w / 2, y - h / 2, w, h, 9 * k, col);
+  }
+
+  draw(t: number, view: { x: number; y: number; w: number; h: number }, zoom: number) {
+    const { world: w } = this.store, k = clamp(.6 / zoom, 1, 2.4);
+    const inV = (o: { x: number; y: number }) => o.x > view.x - 90 && o.x < view.x + view.w + 90 && o.y > view.y - 90 && o.y < view.y + view.h + 90;
+    for (const g of [this.gSt, this.gGate, this.gMob, this.gTop]) g.clear();
+    this.hot = []; this.mid = zoom < .55; this.far = zoom < .35;
+    this.stations(t, k); this.gates(k);
+    for (const v of w.vehicles) if (inV(v)) this.vehicle(v);
+    const pat = w.st.patience, seen = new Set<number>();
+    for (const p of w.pax) if (inV(p)) { this.pax(p, pat); seen.add(p.id); }
+    for (const id of this.look.keys()) if (!seen.has(id)) this.look.delete(id);
+    w.planes.forEach((pl, i) => { if (pl.rev && pl.moving) this.sp.put('tug' + i, gseTex(this.scene, 'tug'), pl.x + Math.sin(pl.hdg) * 88, pl.y - Math.cos(pl.hdg) * 88, { rot: pl.hdg, depth: 3.4 }); });
+    if (!this.store.settings.reduced) w.floaters.forEach((f, i) => this.labels.put('f' + i, f.txt, f.x, f.y, { size: 14 * Math.min(k, 1.6), color: f.col, alpha: clamp(f.life, 0, 1) }));
+    this.hintBubble(view, zoom, t);
+    this.labels.end(); this.sp.end();
+  }
+
+  /** Speech bubble with a pulsing ring that points at the thing the current hint is about. */
+  private hintBubble(view: { x: number; y: number; w: number; h: number }, zoom: number, t: number) {
+    const h = this.store.hint; if (!h?.anchor) return;
+    const a = h.anchor, k = clamp(.85 / zoom, 1, 2.6), g = this.gTop;
+    if (a.x < view.x - 40 || a.x > view.x + view.w + 40 || a.y < view.y - 40 || a.y > view.y + view.h + 40) return;
+    const pulse = this.store.settings.reduced ? 0 : (Math.sin(t * 4) + 1) / 2;
+    g.lineStyle(3 * k, 0xf2a541, 1 - pulse * .6); g.strokeCircle(a.x, a.y, (16 + pulse * 10) * k);
+    const tx = this.labels.put('hint', h.text, a.x, a.y, { size: 13 * k, color: '#ffffff', wrap: 230 * k, origin: 0 });
+    const w = Math.min(tx.width, 230 * k) + 20 * k, hh = tx.height + 16 * k;
+    const below = a.y - hh - 40 * k < view.y, bx = clamp(a.x - w / 2, view.x + 6, view.x + view.w - w - 6), by = below ? a.y + 28 * k : a.y - hh - 28 * k;
+    this.fillRR(g, bx, by, w, hh, 10 * k, '#26323b', .95);
+    const ax = clamp(a.x, bx + 14 * k, bx + w - 14 * k);
+    g.fillStyle(0x26323b, .95); g.beginPath();
+    if (below) { g.moveTo(ax - 8 * k, by); g.lineTo(ax + 8 * k, by); g.lineTo(a.x, a.y + 14 * k); } else { g.moveTo(ax - 8 * k, by + hh); g.lineTo(ax + 8 * k, by + hh); g.lineTo(a.x, a.y - 14 * k); }
+    g.closePath(); g.fillPath();
+    tx.setPosition(bx + 10 * k, by + 8 * k).setDepth(6.2);
+    this.hot.unshift({ x: bx, y: by, w, h: hh, tab: '__hint' });
+  }
+
+  private stations(t: number, k: number) {
+    const { world: w } = this.store, l = w.lay, g = this.gSt;
+    l.deskY.forEach((y, i) => {
+      const s = w.chk.srv[i];
+      if (!s) { if (i === w.chk.srv.length) this.ghost('gd', l.chkX - 8, y - 18, 56, 36, '+ Desk', this.price('desk'), 'desk', k); return; }
+      this.sp.put('d' + i, deskTex(this.scene), l.chkX - 8, y - 19, { origin: 0, depth: 1.2, tint: s.down > 0 ? 0x8a949a : undefined });
+      this.staff(g, l.chkX + 14, y, -Math.PI / 2);
+      if (s.cur) { this.ring(g, l.chkX + 14, y, 10, 1 - s.t / s.dur); this.fillRR(g, l.chkX + 23, y - 22 - ((t * 25) % 20), 10, 10, 2, '#7a5a3a'); }
+      if (s.down > 0) this.labels.put('dk' + i, 'break', l.chkX + 30, y, { size: 10, color: '#8a4b00' });
+    });
+    l.kioskX.forEach((x, i) => {
+      const kp = w.kiosks[i];
+      if (!kp) { if (i === w.kiosks.length && w.level >= 2) this.ghost('gk' + i, x - 24, l.kioskY - 18, 48, 36, '+ Kiosk', this.price('kiosk'), 'kiosk', k); return; }
+      const s = kp.srv[0]; this.sp.put('k' + i, kioskTex(this.scene, !!s.cur), x - 12, l.kioskY - 17, { origin: 0, depth: 1.2 });
+      if (s.cur) this.ring(g, x, l.kioskY - 2, 14, 1 - s.t / s.dur);
+    });
+    const lane = (key: string, x: number, y: number, s: { cur: unknown; t: number; dur: number; down: number }, gold: boolean) => {
+      this.sp.put(key, laneTex(this.scene, gold), x - 4, y - 22, { origin: 0, depth: 1.2 });
+      g.fillStyle(0x6fa9ba, 1);
+      for (let q = 0; q < 4; q++) g.fillRect(x + 8 + ((q * 24 + (s.cur ? t * 30 : 0)) % 92), y - 8, 12, 8);
+      this.dot(g, x + 49, y + 6, 3.5, s.down > 0 ? '#8a949a' : s.cur ? (Math.floor(t * 4) % 2 ? '#F2A541' : '#fff2cc') : '#2E8B57');
+      this.staff(g, x + 80, y + 32); if (s.cur) this.ring(g, x + 80, y + 32, 10, 1 - s.t / s.dur);
+    };
+    l.laneY.forEach((y, i) => {
+      const s = w.sec.srv[i];
+      if (!s) { if (i === w.sec.srv.length) this.ghost('gl' + i, l.laneX - 4, y - 20, 112, 48, `Lane ${i + 1}`, this.price('lane'), 'lane', k); return; }
+      lane('l' + i, l.laneX, y, s, false);
+    });
+    if (w.pri) { lane('lp', l.laneX, l.priY, w.pri.srv[0], true); this.labels.put('pri', 'PRIORITY', l.laneX + 52, l.priY - 22, { size: 10, color: '#8a6b1f' }); }
+    else this.ghost('gp', l.laneX - 4, l.priY - 20, 112, 48, 'Priority Lane', this.price('priority'), 'priority', k);
+    for (const sl of l.shops) {
+      const d = sl.def, by = sl.top ? 336 : 1100, x = sl.x - 40, sp = w.shops.find(z => z.def === d);
+      if (!sp) { this.ghost('gs' + d.id, x, by, 80, 64, d.name, this.price(d.id), d.id, k); continue; }
+      this.sp.put('s' + d.id, shopTex(this.scene, d.id, d.col, sl.top), x - 3, by - 3, { origin: 0, depth: 1.2 });
+      this.labels.put('sn' + d.id, d.name.toUpperCase(), sl.x, sl.top ? by + 22 : by + 46, { size: 9, color: d.col });
+      this.staff(g, sl.x + 22, sl.top ? by + 36 : by + 28, sl.top ? Math.PI : 0);
+      const sv = sp.srv[0]; if (sv.cur) { g.fillStyle(0x2e8b57, 1); g.fillRect(x + 6, sl.top ? by + 68 : by - 8, 68 * (1 - sv.t / sv.dur), 3); }
+    }
+  }
+
+  private stand(g: Gate, open: boolean) {
+    const { world: w } = this.store, l = w.lay, gg = this.gGate, r0 = rotPt(l, g), docked = g.plane && !g.plane.moving;
+    const e0 = P(l, g, 46, -132), e1 = P(l, g, 22, -153), f = docked ? g.br : 0, e = { x: e0.x + (e1.x - e0.x) * f, y: e0.y + (e1.y - e0.y) * f };
+    if (docked && open) {
+      const rot = g.top ? 0 : Math.PI, a = P(l, g, -26, -232), id = 'e' + g.name;
+      this.sp.put(id + 'l', gseTex(this.scene, 'loader'), a.x, a.y, { rot: rot + .5, depth: 4.1 });
+      for (let q = 0; q < 3; q++) { const c = P(l, g, -48 - q * 20, -262); this.sp.put(id + 'c' + q, gseTex(this.scene, 'cart'), c.x, c.y, { rot, depth: 4.1 }); }
+      const fu = P(l, g, 78, -196); this.sp.put(id + 'f', gseTex(this.scene, 'fuel'), fu.x, fu.y, { rot, depth: 4.1 });
+    }
+    gg.lineStyle(15, 0x8f9ca3, 1); gg.lineBetween(r0.x, r0.y, e.x, e.y); gg.lineStyle(11, 0xc3ccd1, 1); gg.lineBetween(r0.x, r0.y, e.x, e.y);
+    gg.lineStyle(2, 0x6f7c83, .6); gg.lineBetween(r0.x, r0.y - 4, e.x, e.y - 4);
+    this.dot(gg, r0.x, r0.y, 10, '#7f8c93'); this.sp.put('b' + g.name, bridgeCabTex(this.scene), e.x, e.y, { depth: 4.2 });
+  }
+  private gates(k: number) {
+    const { world: w } = this.store, l = w.lay;
+    const stateTxt = (g: Gate) => g.state === 'boarding' ? `boarding ${g.seated}/${g.cap}` : g.state === 'away' ? (w.storm ? 'storm hold' : `next flight ${Math.max(0, Math.ceil(g.t))}s`)
+      : g.state === 'arriving' ? 'aircraft taxiing in' : g.state === 'closing' ? 'doors closing' : g.state === 'deplane' ? 'deplaning' : 'pushback';
+    l.stands.filter(s => !s.transfer).forEach((s, i) => {
+      const g = w.gates[i];
+      if (!g) {
+        const y0 = s.top ? 440 : 840, h0 = P(l, s, -122, -88), h1 = P(l, s, 70, -8);
+        this.gSt.fillStyle(0x504632, .16); this.gSt.fillRect(Math.min(h0.x, h1.x), Math.min(h0.y, h1.y), Math.abs(h1.x - h0.x), Math.abs(h1.y - h0.y));
+        this.ghost('gg' + i, s.gx - 100, y0 + 60, 200, 100, 'Gate ' + s.name + (i === w.gates.length ? '' : ' (locked)'), i === w.gates.length ? this.price('gate') : 'open earlier gates first', 'gate', k);
+        return;
+      }
+      this.stand(g, g.state === 'boarding');
+      const lp = P(l, g, -50, -102); this.pill('gp' + i, lp.x, lp.y, this.mid ? g.name : `${g.name} · ${stateTxt(g)}`, g.i === this.store.cabSel ? '#1F7A8C' : '#263544', k);
+    });
+    const ts = l.stands.find(s => s.transfer)!, a = w.arrival;
+    if (!a) { this.ghost('gtr', ts.gx - 100, ts.top ? 500 : 900, 200, 100, 'A1 · Transfer Hub', this.price('transfer'), 'transfer', k); return; }
+    this.stand(a, a.state === 'deplane');
+    const lp = P(l, a, -50, -102); this.pill('gpa', lp.x, lp.y, this.mid ? 'A1' : `A1 · ${stateTxt(a)}`, '#6a4c93', k);
+  }
+
+  private vids = new WeakMap<object, number>(); private vn = 0;
+  private vId(v: object) { let n = this.vids.get(v); if (n === undefined) { n = this.vn++; this.vids.set(v, n); } return n; }
+  private vehicle(v: Vehicle) {
+    this.sp.put('v' + this.vId(v), vehicleTex(this.scene, v.type, v.col), v.x, v.y, { depth: 5 });
+    if (v.state === 'unload') { const g = this.gMob, hw = v.w / 2, hh = v.h / 2; g.fillStyle(0xff3b2f, .9); g.fillRect(v.x - hw + 2, v.y - hh - 2, 5, 2.5); g.fillRect(v.x + hw - 7, v.y - hh - 2, 5, 2.5); }
+  }
+  private pax(p: Pax, pat: number) {
+    const g = this.gMob, imp = p.st === 'q' && p.pool?.pat && !p.noPat ? clamp(p.qt / pat, 0, 1) : 0, reduced = this.store.settings.reduced;
+    let lk = this.look.get(p.id);
+    if (!lk) { lk = { x: p.x, y: p.y, rot: 0, dist: 0 }; this.look.set(p.id, lk); }
+    const dx = p.x - lk.x, dy = p.y - lk.y, d = Math.hypot(dx, dy);
+    if (d > .04) { const want = Math.atan2(dx, -dy), diff = Math.atan2(Math.sin(want - lk.rot), Math.cos(want - lk.rot)); lk.rot += diff * .35; lk.dist += d; }
+    lk.x = p.x; lk.y = p.y;
+    const moving = d > .04 && !reduced, frame = moving ? 1 + (Math.floor(lk.dist / 5) % 2) : 0;
+    this.sp.put('p' + p.id, personTex(this.scene, p.col, (p.id >> 2) % 3, (p.id >> 4) % 3, p.id % 3, frame), p.x, p.y, { rot: lk.rot, depth: 5 + p.y / 100000, tint: imp > .6 ? 0xff9a8a : undefined });
+    if (p.vip && this.store.world.pri) this.dot(g, p.x, p.y - 11, 1.8, '#f5c542');
+    if (imp > .8) { g.fillStyle(0xc8472f, 1); g.fillRect(p.x - 1.2, p.y - 24, 2.6, 7); g.fillCircle(p.x, p.y - 14.5, 1.5); }
+  }
+}
+export type { Station };

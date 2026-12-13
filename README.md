@@ -1,0 +1,38 @@
+# Cozy Terminal
+
+A cozy browser idle game about running airports. Passengers arrive by car, taxi, shuttle and bus, walk through check-in, security, shops and gates, board planes, and pay a fee at every station. Spend coins on upgrades, then unlock bigger airports. Coins are shared between airports.
+
+Frontend only: TypeScript, Phaser 3 (map, camera, planes), React with Fluent UI v9 (menus), Vite, vitest. Saves live in `localStorage`. No backend, no Azure services.
+
+## Run
+
+```
+npm install
+npm run dev      # http://localhost:5173
+npm test         # unit tests (simulation, economy, saves, offline earnings)
+npm run build    # type check and production build in services/airport-idle-web/dist
+```
+
+## Layout
+
+| Path | What it holds |
+|------|---------------|
+| `services/airport-idle-web/src/sim` | Pure simulation, no Phaser or React: airport definitions and upgrade catalog (`config.ts`), generated layouts (`layout.ts`), queues and passengers (`world.ts`), plane paths (`planes.ts`), gates and boarding (`flights.ts`), income maths (`stats.ts`) |
+| `services/airport-idle-web/src/state` | Save, versioned migrations and import validation (`save.ts`), the game store (`store.ts`), achievements |
+| `services/airport-idle-web/src/game` | Phaser scene and camera (`scene.ts`), background painting (`paint.ts`), live drawing (`render.ts`), boarding view (`cabin.ts`), generated audio (`audio.ts`) |
+| `services/airport-idle-web/src/ui` | React panels: header, status, build, airports, stats, settings, stage overlays |
+| `mockup/` | The earlier plain-JS prototype, kept for reference |
+| `.azure/project-plan.md` | Project plan and game design decisions |
+
+## Game rules in short
+
+- One shared snake line feeds every check-in desk and every security lane. An optional Priority Lane takes about 15% of passengers.
+- About 45% of passengers shop. Shops can be upgraded for faster service and better quality.
+- Every station pays a fee per passenger. Every upgrade also raises the income of its station.
+- Connecting flights bring passengers who skip check-in but still go through security.
+- Aircraft upgrades: larger planes, cabin service, inflight food, business and first class.
+- Offline earnings: each airport's last coins per minute times the time away (up to 12 hours).
+- Random events per airport: storms, rush hours and staff breaks.
+- On-map hints teach the game as you play: a short guided tour, then bubbles that point at long lines, new unlocks and events. Each hint shows once.
+- Daily challenges (three a day, sized to your income, with a streak bonus) and one-time airport trials pay diamonds. Diamonds buy special upgrades: income, shop and priority boosts, patience, lucky fares, offline earnings, 8x speed, an automatic Airport Manager, plus Time Warp and Double Income.
+- The World map is where the empire grows: eight airports on an unlock tree, each with its own biome, size and challenge.

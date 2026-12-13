@@ -1,0 +1,30 @@
+import { Button, ProgressBar } from '@fluentui/react-components';
+import { AIRPORTS, DAY_LEN } from '../sim/config';
+import { fmt, fmtShort } from '../sim/util';
+import { SPEEDS } from '../sim/perks';
+import { Icon } from './icons';
+import { useIsMobile, useStore } from './hooks';
+
+export function Header() {
+  const store = useStore(), mobile = useIsMobile(), w = store.world, ap = w.ap;
+  const total = AIRPORTS.reduce((a, d) => a + (store.save.airports[d.id].unlocked ? store.save.airports[d.id].rate : 0), 0);
+  return (
+    <header className="top">
+      <div className="topbar">
+        <button className="brand" onClick={() => store.openWorld()} aria-label="Open the world map">
+          <span className="logo"><Icon n="plane" size={20} fill /></span>
+          <span className="bname"><b>{store.def.name}</b><small>Day {ap.day} · Level {w.level} · {Math.round(ap.sat)}% happy</small></span>
+        </button>
+        <div className="coins" aria-live="off"><Icon n="coin" size={22} /><b>{mobile ? fmtShort(store.save.coins) : fmt(store.save.coins)}</b><small>{total > 1 ? `+${fmtShort(total)}/min` : ''}</small></div>
+        <button className="gems" onClick={() => { store.goalsTab = 'shop'; store.setPanel('goals'); }} aria-label="Diamonds: open the diamond shop"><Icon n="gem" size={18} /><b>{fmtShort(store.save.gems)}</b></button>
+        <div className="controls">
+          <Button appearance={store.paused ? 'primary' : 'subtle'} icon={<Icon n={store.paused ? 'play' : 'pause'} size={18} />} aria-label={store.paused ? 'Resume' : 'Pause'} onClick={() => store.setPaused(!store.paused)} />
+          {mobile
+            ? <Button size="small" appearance="subtle" aria-label="Change game speed" onClick={() => { const sp = SPEEDS(store.save.perks), i = sp.indexOf(store.speed); store.setSpeed(sp[(i + 1) % sp.length]); }}>{store.speed}x</Button>
+            : SPEEDS(store.save.perks).map(n => <Button key={n} size="small" appearance={store.speed === n && !store.paused ? 'primary' : 'subtle'} onClick={() => store.setSpeed(n)}>{n}x</Button>)}
+        </div>
+      </div>
+      <ProgressBar className="daybar" value={ap.dayT / DAY_LEN} thickness="medium" aria-label="Progress of the day" />
+    </header>
+  );
+}

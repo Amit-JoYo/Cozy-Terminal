@@ -1,0 +1,98 @@
+import { clamp, dist, wrapA } from './util';
+import type { Layout, Pt, Stand } from './layout';
+import type { Path, PathPt, Plane } from './types';
+import type { PlaneKind } from './stats';
+
+/* Stand geometry is defined for a top-side stand and point-mirrored around the pier centre line for bottom stands. */
+export const P = (l: Layout, g: Stand, dx: number, dy: number): Pt => { const s = g.top ? 1 : -1; return { x: g.gx + s * dx, y: l.PC + s * dy }; };
+export const my = (l: Layout, g: Stand, y: number) => g.top ? y : l.H - y;
+export const standC = (l: Layout, g: Stand) => P(l, g, 0, -190);   // aircraft centre, nose toward the pier
+const sc = (g: Stand) => (g as { scale?: number }).scale ?? 1;
+/** Cabin door and bridge end move with the size of the parked aircraft: a bigger plane's nose reaches further toward the pier. */
+export const doorPt = (l: Layout, g: Stand) => { const s = sc(g); return P(l, g, 13 * s, -190 + 35 * s); };
+export const bridgeEnd = (l: Layout, g: Stand) => { const s = sc(g); return P(l, g, 13 * s + 9, -190 + 35 * s + 2); };
+export const rotPt = (l: Layout, g: Stand) => P(l, g, 60, -98);    // jet bridge rotunda on the pier wall
+export const hallSlot = (l: Layout, g: Stand, i: number) =>
+  i < 30 ? P(l, g, -112 + (i % 10) * 12.5, -74 + Math.floor(i / 10) * 16) : P(l, g, -112 + ((i - 30) % 16) * 9, -6);
+export const gqSlot = (l: Layout, g: Stand, i: number) => P(l, g, 38 - Math.min(i, 5) * 13, -27);
+export const seatX = (seat: number, rows = 6) => 330 + Math.floor(seat / 4) * Math.min(70, 440 / Math.max(1, rows));
+export const seatY = (seat: number) => 90 + [-50, -26, 26, 50][seat % 4];
+
+const ACC = 170;
+/** Round the corners of a polyline into bezier arcs and cap the speed through each corner. */
+export function smooth(pts: PathPt[], r = 70): PathPt[] {
+  const out: PathPt[] = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const A = pts[i - 1], B = pts[i], C = pts[i + 1], d1 = dist(A, B), d2 = dist(B, C), rr = Math.min(r, d1 / 2, d2 / 2);
+    const p1 = { x: B.x + (A.x - B.x) / d1 * rr, y: B.y + (A.y - B.y) / d1 * rr, v: B.v, a: B.a };
+    const p2 = { x: B.x + (C.x - B.x) / d2 * rr, y: B.y + (C.y - B.y) / d2 * rr };
+    const ang = Math.abs(wrapA(Math.atan2(C.y - B.y, C.x - B.x) - Math.atan2(B.y - A.y, B.x - A.x)));
+    const cv = Math.min(B.v || 120, C.v || 120, ang > .3 ? 140 - ang * 30 : 999);
+    out.push(p1);
+    for (let k = 1; k <= 6; k++) {
+      const t = k / 6, u = 1 - t;
+      out.push({ x: u * u * p1.x + 2 * u * t * B.x + t * t * p2.x, y: u * u * p1.y + 2 * u * t * B.y + t * t * p2.y, v: cv, a: B.a });
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+export function mkPath(pts: PathPt[], free?: boolean): Path {
+  let len = 0; const seg = [0];
+  for (let i = 1; i < pts.length; i++) { len += dist(pts[i], pts[i - 1]); seg.push(len); }
+  return { pts, seg, len, free };
+}
+export function posAt(pa: Path, s: number) {
+  s = clamp(s, 0, pa.len); let i = 1;
+  while (i < pa.pts.length - 1 && pa.seg[i] < s) i++;
+  const a = pa.pts[i - 1], b = pa.pts[i], f = (s - pa.seg[i - 1]) / ((pa.seg[i] - pa.seg[i - 1]) || 1);
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, alt: (a.a || 0) + ((b.a || 0) - (a.a || 0)) * f, i };
+}
+export function follow(pl: Plane, pts: PathPt[], o: { free?: boolean; rev?: boolean; done?: (pl: Plane) => void } = {}) {
+  pl.pa = mkPath(pts, o.free); pl.s = 0; pl.rev = !!o.rev; pl.done = o.done || null; pl.moving = true;
+}
+export function newPlane(col: string, pts: PathPt[], done: (pl: Plane) => void, kind: PlaneKind = 'narrow'): Plane {
+  const pl: Plane = { col, v: pts[1].v || 100, hdg: Math.atan2(pts[1].x - pts[0].x, -(pts[1].y - pts[0].y)), alt: pts[0].a || 0,
+    x: pts[0].x, y: pts[0].y, kind, pa: mkPath(pts), s: 0, rev: false, moving: true, done: null };
+  follow(pl, pts, { done }); return pl;
+}
+/** Accelerate, brake for corners and the stand, hold behind slower traffic, and turn toward the path tangent. */
+export function stepPlanes(planes: Plane[], dt: number) {
+  for (const pl of planes) {
+    if (!pl.moving) continue;
+    const pa = pl.pa, i = posAt(pa, pl.s).i;
+    const segV = pa.pts[i].v || 120, nextV = i + 1 < pa.pts.length ? (pa.pts[i + 1].v || 120) : (pa.free ? segV : 0);
+    let tgt = Math.min(segV, Math.sqrt(nextV * nextV + 2 * ACC * Math.max(0, pa.seg[i] - pl.s)));
+    const mv = pl.rev ? pl.hdg + Math.PI : pl.hdg, hx = Math.sin(mv), hy = -Math.cos(mv);
+    if (pl.alt < .2) for (const o of planes) {
+      if (o === pl || o.alt > .2) continue;
+      const d = dist(o, pl); if (d > 185 || d < 1) continue;
+      const ahead = ((o.x - pl.x) * hx + (o.y - pl.y) * hy) / d, omv = o.rev ? o.hdg + Math.PI : o.hdg;
+      if (ahead > .8 && (Math.cos(omv - mv) > .3 || !o.moving || o.v < 60)) tgt = Math.min(tgt, d < 165 ? 0 : o.v);
+    }
+    pl.v = pl.v < tgt ? Math.min(tgt, pl.v + ACC * dt) : tgt;
+    if (tgt > 0) pl.v = Math.max(pl.v, 6);
+    pl.s = Math.min(pa.len, pl.s + pl.v * dt);
+    const p = posAt(pa, pl.s), a = posAt(pa, pl.s - 6), b = posAt(pa, pl.s + 12);
+    pl.x = p.x; pl.y = p.y; pl.alt = p.alt;
+    if (dist(a, b) > 2) {
+      const th = Math.atan2(b.x - a.x, -(b.y - a.y)) + (pl.rev ? Math.PI : 0);
+      pl.hdg += clamp(wrapA(th - pl.hdg), -4 * dt, 4 * dt);
+    }
+    if (pl.s >= pa.len) { pl.moving = false; pl.v = 0; const d = pl.done; pl.done = null; if (d) d(pl); }
+  }
+}
+/** Land on the runway, vacate by the high-speed exit, taxi in and park nose-in at the stand. */
+export const inboundPath = (l: Layout, g: Stand): PathPt[] => {
+  const ti = my(l, g, l.tw.in), R = l.tw.rx, PC = l.PC;
+  return smooth([{ x: R, y: -320, a: 1 }, { x: R, y: 170, v: 430, a: 0 }, { x: R, y: 620, v: 320 }, { x: R - 80, y: PC, v: 150 }, { x: l.tw.inX, y: PC, v: 160 },
+    { x: l.tw.inX, y: ti, v: 240 }, { x: g.gx, y: ti, v: 240 }, Object.assign(standC(l, g), { v: 60 })]);
+};
+/** A tug pushes the aircraft tail-first onto the outer taxiway. */
+export const pushbackPath = (l: Layout, g: Stand): PathPt[] =>
+  smooth([standC(l, g), { x: g.gx, y: my(l, g, 400), v: 50 }, { x: g.gx - 40, y: my(l, g, 300), v: 50 }, { x: g.gx - 70, y: my(l, g, l.tw.out), v: 40 }]);
+export const outboundPath = (l: Layout, g: Stand): PathPt[] => {
+  const R = l.tw.rx, to = my(l, g, l.tw.out);
+  return smooth([{ x: g.gx - 70, y: to }, { x: l.tw.outX, y: to, v: 240 }, { x: l.tw.outX, y: 150, v: 240 }, { x: R - 50, y: 105, v: 90 }, { x: R, y: 150, v: 80 },
+    { x: R, y: 1000, v: 560, a: 0 }, { x: R, y: 1950, v: 660, a: 1 }]);
+};

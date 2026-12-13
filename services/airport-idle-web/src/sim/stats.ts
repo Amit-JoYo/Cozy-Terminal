@@ -1,0 +1,54 @@
+import { AirportDef, CHANNELS, CHAN_IDS, Chan, Station, UPGRADES, incPct } from './config';
+
+export type Up = Record<string, number>;
+export const lv = (up: Up, id: string) => up[id] ?? 0;
+export const termLevel = (pax: number, def: AirportDef) => 1 + Math.floor(pax / def.paxPerLevel);
+
+/** Income multiplier of one station: 1 + every owned upgrade level tagged with that station times its income boost. */
+export function stationMul(up: Up, st: Station): number {
+  let m = 1;
+  for (const u of UPGRADES) if (u.st === st) m += lv(up, u.id) * incPct(u);
+  return m;
+}
+
+export type PlaneKind = 'regional' | 'narrow' | 'wide';
+export const PLANE_SCALE: Record<PlaneKind, number> = { regional: .8, narrow: 1, wide: 1.22 };
+export const planeKind = (rows: number): PlaneKind => rows <= 4 ? 'regional' : rows <= 7 ? 'narrow' : 'wide';
+export interface Arr { on: boolean; every: number; size: number; min: number; max: number }
+export interface Stats {
+  checkT: number; kioskT: number; scanT: number; priT: number; agentT: number; gateWait: number;
+  patience: number; rows: number; cap: number; nFirst: number; nBiz: number;
+  nDesks: number; nKiosks: number; nLanes: number; nGates: number; priority: boolean;
+  shopSvcMul: number; inst: { chk: number; sec: number; shop: number; gate: number }; arr: Record<Chan, Arr>; kind: PlaneKind;
+  feeCheck: number; feeSec: number; feePri: number; shopMul: number; fare: number;
+  perkMul: number; lucky: number; priorityChance: number;
+}
+export const SHOP_CHANCE = .45;
+export const SPEED_STEP = .96, INSTANT_STEP = .01, RATE_STEP = .93, SIZE_STEP = .06; // per upgrade level
+export const PRIORITY_CHANCE = .15;
+
+/** Every number the simulation needs, derived from the owned upgrades and the airport definition. */
+export function derive(up: Up, def: AirportDef, perks: Up = {}): Stats {
+  const L = (id: string) => lv(up, id), P = (id: string) => lv(perks, id), im = def.incomeMul;
+  const rows = 3 + L('rows'), sp = (id: string) => Math.pow(SPEED_STEP, L(id)), q = (id: string) => Math.min(.5, INSTANT_STEP * L(id));
+  const arr = {} as Record<Chan, Arr>, boost = def.demand * (1 + .1 * L('ads'));
+  for (const c of CHAN_IDS) {
+    const ch = CHANNELS[c], k = c === 'taxi' ? 'taxi' : c === 'xfer' ? 'xfer' : c, own = c === 'taxi' ? true : L(c === 'xfer' ? 'transfer' : c) > 0 && !def.noArr?.includes(c);
+    const grp = c === 'van' || c === 'bus' || c === 'train' ? def.groupMul : 1;
+    arr[c] = { on: own, every: ch.every * Math.pow(RATE_STEP, L(k + 'Rate')) / boost, size: (1 + SIZE_STEP * L(k + 'Size')) * grp, min: ch.min, max: ch.max };
+  }
+  return {
+    checkT: 3.2 * sp('speedc'), kioskT: 3.2 * sp('speedc') * .55,
+    scanT: 2.8 * sp('scan'), priT: 2.8 * sp('scan') * .6,
+    agentT: 1.0 * sp('board'), gateWait: 2 * Math.pow(.85, L('sched')),
+    patience: 75 * (1 + .1 * L('seats')) * (L('marshal') ? 1.25 : 1) * (1 + .2 * P('calm')),
+    rows, cap: rows * 4, nFirst: 2 * L('first'), nBiz: 2 * L('biz'),
+    nDesks: 1 + L('desk'), nKiosks: L('kiosk'), nLanes: 1 + L('lane'), nGates: 1 + L('gate'), priority: L('priority') > 0,
+    shopSvcMul: sp('shopSpeed'), inst: { chk: q('chkQuick'), sec: q('secQuick'), shop: q('shopQuick'), gate: q('boardQuick') }, arr, kind: planeKind(rows),
+    feeCheck: 2 * im * stationMul(up, 'check'), feeSec: 2 * im * stationMul(up, 'sec'), feePri: 5 * im * stationMul(up, 'sec'),
+    shopMul: im * stationMul(up, 'shop') * (def.shopBoost ?? 1) * (1 + .15 * P('vip')), fare: 6 * im * stationMul(up, 'gate'),
+    perkMul: 1 + .1 * P('passport'), lucky: .03 * P('lucky'), priorityChance: PRIORITY_CHANCE + .05 * P('express'),
+  };
+}
+/** Fare multiplier for a cabin seat: first class, then business, then economy. Front seats are premium. */
+export const seatMul = (s: Stats, seat: number) => seat < s.nFirst ? 6 : seat < s.nFirst + s.nBiz ? 3 : 1;

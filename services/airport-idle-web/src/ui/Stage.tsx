@@ -1,0 +1,75 @@
+import { useEffect, useRef } from 'react';
+import Phaser from 'phaser';
+import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle } from '@fluentui/react-components';
+import { GameScene, ViewName } from '../game/scene';
+import { fmt, mmss } from '../sim/util';
+import { Icon } from './icons';
+import { sceneRef, useStore } from './hooks';
+
+function Minimap() {
+  const store = useStore(), ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let raf = 0; const cv = ref.current!, c = cv.getContext('2d')!;
+    const f = () => {
+      raf = requestAnimationFrame(f); const sc = sceneRef.current; if (!sc?.mini) return;
+      const m = sc.mini; if (cv.width !== m.width) { cv.width = m.width; cv.height = m.height; }
+      const l = store.world.lay, k = m.width / l.W, v = sc.view();
+      c.drawImage(m, 0, 0); c.fillStyle = '#fff'; for (const p of store.world.planes) { c.beginPath(); c.arc(p.x * k, p.y * k, 2.5, 0, 7); c.fill(); }
+      c.fillStyle = '#F2A541'; for (const p of store.world.vehicles) c.fillRect(p.x * k - 1, p.y * k - 2, 2, 4);
+      c.strokeStyle = '#F2A541'; c.lineWidth = 2; c.strokeRect(v.x * k, v.y * k, v.w * k, v.h * k);
+    };
+    f(); return () => cancelAnimationFrame(raf);
+  }, [store]);
+  const jump = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.type === 'pointermove' && e.buttons === 0) return;
+    const r = e.currentTarget.getBoundingClientRect(), l = store.world.lay;
+    sceneRef.current?.lookAt((e.clientX - r.left) / r.width * l.W, (e.clientY - r.top) / r.height * l.H);
+  };
+  return <canvas ref={ref} className="minimap" aria-label="Airport map: tap to move the camera" onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); jump(e); }} onPointerMove={jump} />;
+}
+
+const VIEWS: [ViewName, string][] = [['landside', 'Entrance'], ['terminal', 'Terminal'], ['gates', 'Gates'], ['runway', 'Runway'], ['all', 'All']];
+
+export function Stage() {
+  const store = useStore(), host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const scene = new GameScene(), game = new Phaser.Game({
+      type: Phaser.AUTO, parent: host.current!, backgroundColor: '#c9dcae', disableContextMenu: true, audio: { noAudio: true },
+      scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' }, render: { antialias: true },
+    });
+    game.scene.add('game', scene, true, { store }); sceneRef.current = scene;
+    return () => { sceneRef.current = null; game.destroy(true); };
+  }, [store]);
+  const ev = store.world.event, hint = store.hint, view = sceneRef.current?.view();
+  const offscreen = !!hint && (!hint.anchor || !view || hint.anchor.x < view.x || hint.anchor.x > view.x + view.w || hint.anchor.y < view.y || hint.anchor.y > view.y + view.h);
+  return (
+    <div className="stage">
+      <div ref={host} className="phaser" />
+      <div className="cambar">
+        {VIEWS.map(([k, label]) => <Button key={k} size="small" appearance="outline" onClick={() => sceneRef.current?.goView(k)}>{label}</Button>)}
+        <Button size="small" appearance="outline" icon={<Icon n="plus" size={16} />} aria-label="Zoom in" onClick={() => sceneRef.current?.zoomBy(1.25)} />
+        <Button size="small" appearance="outline" icon={<Icon n="minus" size={16} />} aria-label="Zoom out" onClick={() => sceneRef.current?.zoomBy(.8)} />
+      </div>
+      {ev && <div className={`banner ${ev.kind}`} role="status"><Icon n={ev.kind === 'storm' ? 'storm' : ev.kind === 'rush' ? 'bolt' : 'clock'} size={18} />
+        {ev.kind === 'storm' ? 'Storm: runway closed' : ev.kind === 'rush' ? 'Rush hour: extra arrivals' : 'Staff break: a desk or lane is closed'} · {Math.ceil(ev.t)}s</div>}
+      <div className="toasts" aria-live="polite">{store.toasts.map(t => <div key={t.id} className="toast">{t.msg}</div>)}</div>
+      {store.paused && <div className="paused" onClick={() => store.setPaused(false)}><span>PAUSED</span><small>tap to resume</small></div>}
+      {hint && offscreen && (
+        <div className="hintchip" role="status">
+          <span>{hint.text}</span>
+          {hint.action === 'goals' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.setPanel('goals'); }}>Open Goals</Button>
+            : hint.action === 'world' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.openWorld(); }}>World map</Button>
+            : hint.anchor ? <Button size="small" appearance="primary" onClick={() => sceneRef.current?.lookAt(hint.anchor!.x, hint.anchor!.y, Math.max(.7, sceneRef.current.cameras.main.zoom))}>Show me</Button> : null}
+          <button className="x" aria-label="Dismiss hint" onClick={() => store.dismissHint()}><Icon n="close" size={16} /></button>
+        </div>)}
+      <Minimap />
+      <Dialog open={!!store.away} onOpenChange={(_, d) => { if (!d.open) store.dismissAway(); }}>
+        <DialogSurface><DialogBody>
+          <DialogTitle>Welcome back!</DialogTitle>
+          <DialogContent>Your airports kept earning while you were away for {store.away ? mmss(store.away.secs) : ''}: <b>+{store.away ? fmt(store.away.coins) : 0} coins</b>.</DialogContent>
+          <DialogActions><Button appearance="primary" onClick={() => store.dismissAway()}>Collect</Button></DialogActions>
+        </DialogBody></DialogSurface>
+      </Dialog>
+    </div>
+  );
+}

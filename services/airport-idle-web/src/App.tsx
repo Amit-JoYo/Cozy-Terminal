@@ -1,0 +1,68 @@
+import { useEffect } from 'react';
+import { FluentProvider } from '@fluentui/react-components';
+import type { GameStore, PanelName } from './state/store';
+import { WorldMap } from './ui/WorldMap';
+import { BuildPanel } from './ui/BuildPanel';
+import { GoalsPanel } from './ui/GoalsPanel';
+import { Header } from './ui/Header';
+import { SettingsPanel } from './ui/SettingsPanel';
+import { Stage } from './ui/Stage';
+import { StatsPanel } from './ui/StatsPanel';
+import { StatusPanel } from './ui/StatusPanel';
+import { Icon } from './ui/icons';
+import { StoreCtx, useIsMobile, useStore } from './ui/hooks';
+import { theme } from './ui/theme';
+
+const NAV: [PanelName, string, string][] = [['status', 'Airport', 'map'], ['build', 'Build', 'build'], ['goals', 'Goals', 'goals'], ['stats', 'Stats', 'chart'], ['settings', 'Settings', 'gear']];
+
+function PanelContent({ name }: { name: PanelName }) {
+  return name === 'status' ? <StatusPanel /> : name === 'build' ? <BuildPanel /> : name === 'goals' ? <GoalsPanel /> : name === 'stats' ? <StatsPanel /> : <SettingsPanel />;
+}
+
+function Shell() {
+  const store = useStore(), mobile = useIsMobile();
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (/INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement).tagName)) return;
+      if (e.code === 'Space') { e.preventDefault(); store.setPaused(!store.paused); }
+      if (e.key === '1') store.setSpeed(1); if (e.key === '2') store.setSpeed(2); if (e.key === '3') store.setSpeed(4);
+    };
+    const vis = () => store.onVisibility(document.hidden), hide = () => store.persist();
+    addEventListener('keydown', key); document.addEventListener('visibilitychange', vis); addEventListener('pagehide', hide);
+    return () => { removeEventListener('keydown', key); document.removeEventListener('visibilitychange', vis); removeEventListener('pagehide', hide); };
+  }, [store]);
+  const nav = (
+    <nav className="nav" aria-label="Game menu">
+      {NAV.map(([id, label, icon]) => (
+        <button key={id} className={`navbtn ${store.panel === id && (!mobile || store.sheetOpen) ? 'on' : ''}`}
+          onClick={() => mobile && store.panel === id && store.sheetOpen ? store.closeSheet() : store.setPanel(id)} aria-pressed={store.panel === id}>
+          <Icon n={icon} size={22} /><span>{label}</span>{id === 'goals' && store.claimable() > 0 && <i className="dot" aria-label="Rewards to claim" />}
+        </button>
+      ))}
+      <button className={`navbtn ${store.worldOpen ? 'on' : ''}`} onClick={() => store.openWorld(!store.worldOpen)} aria-pressed={store.worldOpen}>
+        <Icon n="globe" size={22} /><span>World</span>
+      </button>
+    </nav>
+  );
+  return (
+    <div className={`app ${mobile ? 'mobile' : 'desktop'} ${mobile && store.sheetOpen ? 'sheeted' : ''}`}>
+      <Header />
+      <main>
+        <Stage />
+        {!mobile && <aside className="side">{nav}<div className="scroll"><PanelContent name={store.panel} /></div></aside>}
+        {mobile && store.sheetOpen && (
+          <section className="sheet" aria-label={store.panel}>
+            <div className="sheethead"><b>{NAV.find(n => n[0] === store.panel)![1]}</b><button className="x" aria-label="Close" onClick={() => store.closeSheet()}><Icon n="close" size={20} /></button></div>
+            <div className="scroll"><PanelContent name={store.panel} /></div>
+          </section>
+        )}
+        {store.worldOpen && <WorldMap />}
+      </main>
+      {mobile && nav}
+    </div>
+  );
+}
+
+export function App({ store }: { store: GameStore }) {
+  return <FluentProvider theme={theme} className="fluent-root"><StoreCtx.Provider value={store}><Shell /></StoreCtx.Provider></FluentProvider>;
+}

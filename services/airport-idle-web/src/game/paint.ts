@@ -1,0 +1,216 @@
+import type { AirportDef } from '../sim/config';
+import type { Layout } from '../sim/layout';
+import { hallSlot, my, P, rotPt } from '../sim/planes';
+import type { PlaneKind } from '../sim/stats';
+
+export type Ctx = CanvasRenderingContext2D;
+const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+export function rr(c: Ctx, x: number, y: number, w: number, h: number, r: number | number[]) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+export function txt(c: Ctx, t: string, x: number, y: number, col: string, size: number, align: CanvasTextAlign = 'center', weight = 700) {
+  c.fillStyle = col; c.font = `${weight} ${size}px system-ui,"Segoe UI",sans-serif`; c.textAlign = align; c.fillText(t, x, y);
+}
+function sign(g: Ctx, x: number, y: number, t: string) {
+  g.font = '800 13px system-ui,sans-serif'; const tw = g.measureText(t).width + 26;
+  g.fillStyle = 'rgba(0,0,0,.18)'; rr(g, x - tw / 2 + 2, y + 3, tw, 22, 5); g.fill();
+  g.fillStyle = '#263544'; rr(g, x - tw / 2, y, tw, 22, 5); g.fill();
+  g.fillStyle = '#f5c542'; g.textAlign = 'center'; g.fillText(t, x, y + 16);
+}
+function line(g: Ctx, pts: number[][], w: number, col: string, dash: number[] = []) {
+  g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash(dash);
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); g.setLineDash([]);
+}
+function tree(g: Ctx, x: number, y: number, r: number, light: boolean) {
+  g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); g.arc(x + 4, y + 5, r, 0, 7); g.fill();
+  g.fillStyle = light ? '#8fae8a' : '#6f9a5c'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  g.fillStyle = light ? '#b6cbb0' : '#86b070'; g.beginPath(); g.arc(x - r * .3, y - r * .3, r * .55, 0, 7); g.fill();
+}
+function snakeTape(g: Ctx, h: { x: number; y: number }, len: number, sp: number, rows: number) {
+  for (let r = 0; r < rows; r++) {
+    const y = h.y + r * 17 + 8.5, x1 = h.x + 9, x0 = h.x - (len - 1) * sp - 9, gap = 22;
+    const a = r % 2 ? x0 : x0 + gap, b = r % 2 ? x1 - gap : x1;
+    line(g, [[a, y], [b, y]], 2, 'rgba(196,84,90,.55)');
+    g.fillStyle = '#8a939a'; for (let x = a; x <= b + 1; x += (b - a) / 3) { g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); }
+  }
+}
+
+/** Top-down airliner, nose up at heading 0. Used both for the body textures and (via planeShadow) for ground shadows. */
+export function drawPlaneBody(c: Ctx, col: string, kind: PlaneKind = 'narrow') {
+  c.strokeStyle = '#8fa0a8'; c.lineWidth = 1.3; c.lineJoin = 'round';
+  for (const m of [-1, 1]) {
+    const wg = c.createLinearGradient(12 * m, 0, 74 * m, 0); wg.addColorStop(0, '#f4f7f8'); wg.addColorStop(1, '#cdd7db');
+    c.fillStyle = wg; c.beginPath(); c.moveTo(12 * m, -12); c.lineTo(74 * m, 20); c.lineTo(74 * m, 32); c.lineTo(12 * m, 10); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = col; c.beginPath(); c.moveTo(70 * m, 22); c.lineTo(76 * m, 20); c.lineTo(76 * m, 34); c.lineTo(72 * m, 33); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(120,140,150,.55)'; c.lineWidth = .9; c.beginPath(); c.moveTo(18 * m, 6); c.lineTo(70 * m, 28); c.moveTo(16 * m, -2); c.lineTo(52 * m, 14); c.stroke(); c.strokeStyle = '#8fa0a8'; c.lineWidth = 1.3;
+    const tg = c.createLinearGradient(10 * m, 0, 34 * m, 0); tg.addColorStop(0, '#f4f7f8'); tg.addColorStop(1, '#cdd7db');
+    c.fillStyle = tg; c.beginPath(); c.moveTo(10 * m, 50); c.lineTo(34 * m, 64); c.lineTo(34 * m, 70); c.lineTo(10 * m, 62); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#b9c5ca'; rr(c, m * 38 - 5.5, 6, 11, 28, 5.5); c.fill(); c.stroke();
+    c.fillStyle = '#4d5a63'; c.beginPath(); c.ellipse(m * 38, 8, 4, 2.4, 0, 0, 7); c.fill();
+    if (kind === 'wide') { c.fillStyle = '#b9c5ca'; rr(c, m * 56 - 5, 16, 10, 24, 5); c.fill(); c.stroke(); c.fillStyle = '#4d5a63'; c.beginPath(); c.ellipse(m * 56, 18, 3.6, 2.2, 0, 0, 7); c.fill(); }
+    c.strokeStyle = '#8fa0a8';
+  }
+  const fg = c.createLinearGradient(-13, 0, 13, 0); fg.addColorStop(0, '#ffffff'); fg.addColorStop(.55, '#f4f7f8'); fg.addColorStop(1, '#d3dde1');
+  c.fillStyle = fg;
+  c.beginPath(); c.moveTo(-13, -40); c.quadraticCurveTo(-13, -68, 0, -70); c.quadraticCurveTo(13, -68, 13, -40); c.lineTo(13, 52);
+  c.quadraticCurveTo(13, 74, 0, 74); c.quadraticCurveTo(-13, 74, -13, 52); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = col; c.beginPath(); c.moveTo(-13, 44); c.lineTo(13, 44); c.lineTo(13, 52); c.quadraticCurveTo(13, 74, 0, 74); c.quadraticCurveTo(-13, 74, -13, 52); c.closePath(); c.fill();
+  c.fillRect(-2, -34, 4, 78);
+  c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(-10, -36, 2, 78);
+  c.fillStyle = '#35505e'; c.beginPath(); c.moveTo(-8, -54); c.quadraticCurveTo(0, -63, 8, -54); c.lineTo(6, -47); c.lineTo(-6, -47); c.fill();
+  c.fillStyle = '#a8cdd7'; for (let y2 = -38; y2 < 42; y2 += 8) { c.fillRect(-10.5, y2, 3, 4); c.fillRect(7.5, y2, 3, 4); }
+  c.fillStyle = '#F2A541'; c.fillRect(-15, -39, 4, 10);
+}
+export const PLANE_TEX = 200;
+export function planeTexture(col: string, kind: PlaneKind = 'narrow'): HTMLCanvasElement {
+  const cv = mk(PLANE_TEX, PLANE_TEX), c = cv.getContext('2d')!; c.translate(PLANE_TEX / 2, PLANE_TEX / 2); c.scale(kind === 'wide' ? 1.1 : kind === 'regional' ? .92 : 1, 1); drawPlaneBody(c, col, kind); return cv;
+}
+export function planeShadowTexture(): HTMLCanvasElement {
+  const cv = mk(PLANE_TEX, PLANE_TEX), c = cv.getContext('2d')!; c.translate(PLANE_TEX / 2, PLANE_TEX / 2);
+  c.fillStyle = '#000'; c.beginPath(); c.ellipse(0, 0, 13, 72, 0, 0, 7); c.fill();
+  c.beginPath(); c.moveTo(-74, 26); c.lineTo(0, -14); c.lineTo(74, 26); c.lineTo(0, 10); c.fill(); return cv;
+}
+
+function palm(g: Ctx, x: number, y: number, r: number) {
+  g.fillStyle = 'rgba(0,0,0,.14)'; g.beginPath(); g.arc(x + 5, y + 6, r * .8, 0, 7); g.fill();
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4; g.fillStyle = i % 2 ? '#4f9a57' : '#3f8a4b';
+    g.beginPath(); g.ellipse(x + Math.cos(a) * r * .55, y + Math.sin(a) * r * .55, r * .62, r * .2, a, 0, 7); g.fill();
+  }
+  g.fillStyle = '#8a5a3c'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill();
+}
+function rock(g: Ctx, x: number, y: number, r: number, col: string) {
+  g.fillStyle = 'rgba(0,0,0,.14)'; g.beginPath(); g.ellipse(x + 3, y + 4, r, r * .7, 0, 0, 7); g.fill();
+  g.fillStyle = col; g.beginPath(); g.ellipse(x, y, r, r * .72, .3, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.ellipse(x - r * .25, y - r * .25, r * .45, r * .25, .3, 0, 7); g.fill();
+}
+function cactus(g: Ctx, x: number, y: number, r: number) {
+  g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); g.ellipse(x + 3, y + 4, r * .5, r * .3, 0, 0, 7); g.fill();
+  g.fillStyle = '#5e8f55'; rr(g, x - 2.5, y - r * .8, 5, r * 1.4, 2.5); g.fill(); rr(g, x - r * .6, y - r * .3, r * .6, 4, 2); g.fill(); rr(g, x, y - r * .1, r * .6, 4, 2); g.fill();
+}
+/** Biome scenery: trees, palms, cacti and rocks. */
+function decor(g: Ctx, biome: AirportDef['biome'], x: number, y: number, r: number, k: number) {
+  if (biome === 'tropic') palm(g, x, y, r);
+  else if (biome === 'sand') { if (k < .5) rock(g, x, y, r * .8, '#c9b48f'); else cactus(g, x, y, r); }
+  else if (biome === 'outback') { if (k < .6) rock(g, x, y, r * .9, '#b5694a'); else if (k < .8) cactus(g, x, y, r * .8); else tree(g, x, y, r * .6, false); }
+  else tree(g, x, y, r, biome === 'snow');
+}
+/** Paints the whole static world for one airport. Everything that does not move lives in this one texture. */
+export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
+  const { W, H, PC, term, zone, pier, tw } = l, pal = def.palette, cv = mk(W, H), g = cv.getContext('2d')!;
+  let seed = 11 + def.idx * 7; const srand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = pal.grass; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < Math.round(W / 3); i++) { g.fillStyle = srand() < .5 ? pal.grass2 : pal.grass; g.beginPath(); g.ellipse(srand() * W, srand() * H, 6 + srand() * 18, 3 + srand() * 8, 0, 0, 7); g.fill(); }
+
+  // landside: parking, road, curb
+  g.fillStyle = '#8e959b'; rr(g, 20, 110, 190, 1300, 10); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.5;
+  for (let y = 130; y < 1390; y += 26) for (const x of [30, 130]) {
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + 70, y); g.stroke();
+    if (srand() < .62) { g.fillStyle = ['#c8472f', '#3d405b', '#2f6f8f', '#e8e8e2', '#6b8e5a', '#8c8c8c'][Math.floor(srand() * 6)]; rr(g, x + 12, y + 4, 44, 18, 4); g.fill(); g.fillStyle = 'rgba(28,40,50,.6)'; g.fillRect(x + 18, y + 6, 8, 14); }
+  }
+  g.fillStyle = '#2f6fb0'; rr(g, 98, 70, 34, 34, 6); g.fill(); txt(g, 'P', 115, 96, '#fff', 24, 'center', 900);
+  g.fillStyle = '#7b838b'; g.fillRect(228, 0, 154, H); g.fillStyle = '#6a7279'; g.fillRect(228, 0, 4, H); g.fillRect(378, 0, 4, H);
+  line(g, [[305, 0], [305, H]], 2, '#e8e4d4', [16, 14]);
+  g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 2;
+  for (const by of l.bays) { g.strokeRect(316, by - 60, 56, 120); txt(g, 'DROP-OFF', 344, by + 74, 'rgba(255,255,255,.6)', 9); }
+  for (const cy of [250, 1250]) for (let x = 236; x < 376; x += 14) { g.fillStyle = '#e9e6da'; g.fillRect(x, cy - 16, 8, 32); }
+  g.fillStyle = '#ddd5c2'; g.fillRect(382, 220, 38, 1060); g.fillStyle = 'rgba(31,122,140,.22)'; g.fillRect(368, 330, 52, 840);
+  g.fillStyle = '#8e959b'; rr(g, 450, 150, 360, 130, 10); g.fill(); txt(g, 'CAR RENTAL', 630, 140, '#5b6a73', 12, 'center', 800);
+  for (let x = 470; x < 790; x += 32) { g.fillStyle = ['#f4f4f0', '#3d405b', '#c8472f'][Math.floor(srand() * 3)]; rr(g, x, 175, 20, 38, 4); g.fill(); rr(g, x, 220, 20, 38, 4); g.fill(); }
+  g.fillStyle = '#7b838b'; rr(g, 880, 160, 460, 110, 12); g.fill(); txt(g, 'BUS & SHUTTLE STATION', 1110, 150, '#5b6a73', 12, 'center', 800);
+  for (let x = 910; x < 1320; x += 100) { g.fillStyle = 'rgba(31,122,140,.5)'; g.fillRect(x, 240, 70, 14); g.fillStyle = '#1F7A8C'; rr(g, x + 4, 180, 30, 52, 5); g.fill(); }
+
+  // airside pavement, taxiways, stands
+  const ax0 = term.x1, ax1 = tw.inX + 70;
+  g.fillStyle = pal.paving; g.fillRect(ax0, 190, ax1 - ax0, 1120);
+  g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1;
+  for (let x = ax0; x < ax1; x += 40) { g.beginPath(); g.moveTo(x, 190); g.lineTo(x, 1310); g.stroke(); }
+  for (let y = 190; y < 1310; y += 40) { g.beginPath(); g.moveTo(ax0, y); g.lineTo(ax1, y); g.stroke(); }
+  const T = tw, taxi = [
+    [[ax0 + 40, 250], [T.outX, 250]], [[ax0 + 40, 1250], [T.outX, 1250]],
+    [[ax0 + 80, 410], [T.inX, 410], [T.inX, 1090], [ax0 + 80, 1090]],
+    [[T.outX, 1250], [T.outX, 150], [T.outX + 110, 105], [T.rx, 150]], [[T.rx, 620], [T.rx - 80, PC], [T.inX, PC]],
+  ];
+  for (const pts of taxi) { line(g, pts, 66, '#646c73'); line(g, pts, 60, '#717980'); }
+  for (const s of l.stands) {
+    const sy = s.top ? 440 : 840;
+    g.fillStyle = '#b9c0c4'; g.fillRect(s.gx - 115, sy, 230, 220);
+    g.strokeStyle = '#c8472f'; g.lineWidth = 2; g.setLineDash([10, 6]); g.strokeRect(s.gx - 112, sy + 3, 224, 214); g.setLineDash([]);
+    line(g, [[s.gx, my(l, s, 410)], [s.gx, my(l, s, 632)]], 2.5, '#e8c65a'); line(g, [[s.gx - 10, my(l, s, 634)], [s.gx + 10, my(l, s, 634)]], 4, '#e8c65a');
+    line(g, [[s.gx, my(l, s, 410)], [s.gx - 40, my(l, s, 300)], [s.gx - 70, my(l, s, 250)]], 2, 'rgba(232,198,90,.5)', [8, 8]);
+    txt(g, s.name, s.gx - 80, my(l, s, 470) + (s.top ? 8 : 4), 'rgba(255,255,255,.85)', 22, 'center', 900);
+  }
+  for (const pts of taxi) line(g, pts, 2.5, '#e8c65a');
+
+  // runway 18/36
+  const RX = T.rx;
+  g.fillStyle = '#3b4249'; g.fillRect(RX - 40, 30, 80, 1440);
+  line(g, [[RX - 34, 30], [RX - 34, 1470]], 2, '#e9e9e9'); line(g, [[RX + 34, 30], [RX + 34, 1470]], 2, '#e9e9e9'); line(g, [[RX, 150], [RX, 1350]], 3, '#eee', [30, 22]);
+  for (const ty of [44, 1412]) for (let k = 0; k < 8; k++) { g.fillStyle = '#e9e9e9'; g.fillRect(RX - 32 + k * 8.4, ty, 5, 44); }
+  txt(g, '18', RX, 124, '#e9e9e9', 22, 'center', 900);
+  g.save(); g.translate(RX, 1376); g.rotate(Math.PI); txt(g, '36', 0, 0, '#e9e9e9', 22, 'center', 900); g.restore();
+  for (const ty of [220, 290, 1210, 1280]) { g.fillStyle = '#e9e9e9'; g.fillRect(RX - 26, ty, 10, 36); g.fillRect(RX + 16, ty, 10, 36); }
+  g.fillStyle = '#f5c542'; for (let y = 40; y < 1470; y += 46) { g.beginPath(); g.arc(RX - 42, y, 2.2, 0, 7); g.fill(); g.beginPath(); g.arc(RX + 42, y, 2.2, 0, 7); g.fill(); }
+  g.save(); g.translate(RX + 75, 760); g.rotate(Math.PI / 2); txt(g, 'RUNWAY 18 / 36', 0, 0, 'rgba(60,70,60,.45)', 26, 'center', 900); g.restore();
+
+  // terminal building
+  g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(420, 336, term.x1 - 406, 848);
+  g.fillStyle = '#8f8572'; g.fillRect(412, 322, term.x1 - 404, 856);
+  const zn = (x0: number, x1: number, col: string, ln: string) => {
+    g.fillStyle = col; g.fillRect(x0, term.y0, x1 - x0, term.y1 - term.y0); g.strokeStyle = ln; g.lineWidth = 1;
+    for (let x = x0; x <= x1; x += 40) { g.beginPath(); g.moveTo(x, term.y0); g.lineTo(x, term.y1); g.stroke(); }
+    for (let y = term.y0; y <= term.y1; y += 40) { g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); }
+  };
+  zn(420, zone.chk, pal.floor, '#d4dcdf'); zn(zone.chk, zone.sec, '#e6e3d8', '#d6d2c4'); zn(zone.sec, term.x1, pal.plaza, '#e5d9bb');
+  g.fillStyle = '#8f8572'; g.fillRect(zone.chk - 3, term.y0, 6, 120); g.fillRect(zone.chk - 3, 1050, 6, 120);
+  g.fillStyle = 'rgba(150,204,220,.85)';
+  const gaps = [l.priY, ...l.laneY];
+  for (let i = 0; i <= gaps.length; i++) { const y0 = i ? gaps[i - 1] + 28 : term.y0, y1 = i < gaps.length ? gaps[i] - 4 : term.y1; g.fillRect(zone.sec - 3, y0, 6, y1 - y0); }
+  g.fillStyle = 'rgba(150,204,220,.9)'; g.fillRect(414, term.y0, 8, term.y1 - term.y0);
+  for (const dy of l.doors) { g.fillStyle = '#f2f2ec'; g.fillRect(412, dy - 26, 12, 52); g.fillStyle = '#F2A541'; g.fillRect(412, dy - 28, 12, 3); g.fillRect(412, dy + 25, 12, 3); }
+  const d0 = l.deskY[0] - 40, d1 = l.deskY[l.deskY.length - 1] + 40;
+  g.fillStyle = '#9aa5ab'; rr(g, l.chkX + 22, d0, 12, d1 - d0, 4); g.fill(); g.fillStyle = '#c9d1d6'; rr(g, l.chkX + 4, d0, 16, d1 - d0, 4); g.fill();
+  snakeTape(g, l.chkHead, 8, 16, 8); snakeTape(g, l.secHead, 8, 15, 14);
+  for (const ty of [PC - 175, PC - 110, PC + 110, PC + 175]) for (let x = 1160; x < term.x1 - 10; x += 58) {
+    g.fillStyle = '#d8c9a8'; g.beginPath(); g.arc(x, ty, 11, 0, 7); g.fill();
+    g.fillStyle = '#b9a47c'; for (const a of [0, 1.57, 3.14, 4.71]) { g.beginPath(); g.arc(x + Math.cos(a) * 16, ty + Math.sin(a) * 16, 4, 0, 7); g.fill(); }
+  }
+  for (const [x, y] of [[440, 350], [440, 1150], [800, 350], [800, 1150], [1130, 700], [1130, 800], [term.x1 - 15, 520], [term.x1 - 15, 980]]) {
+    g.fillStyle = '#b8977a'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.fillStyle = '#5f9a55'; g.beginPath(); g.arc(x, y - 3, 8, 0, 7); g.fill();
+  }
+
+  // pier with holdrooms
+  const pw = pier.x1 - (term.x1 - 4);
+  g.fillStyle = 'rgba(0,0,0,.14)'; rr(g, term.x1 + 4, pier.y0 + 8, pw, 180, 60); g.fill();
+  g.fillStyle = '#dfe9e6'; rr(g, term.x1 - 4, pier.y0, pw, 180, [0, 60, 60, 0]); g.fill();
+  g.strokeStyle = 'rgba(150,204,220,.95)'; g.lineWidth = 6; rr(g, term.x1 - 4, pier.y0, pw, 180, [0, 60, 60, 0]); g.stroke();
+  g.fillStyle = '#c9dbd6'; g.fillRect(term.x1, PC - 12, pier.x1 - term.x1 - 40, 24);
+  for (const y of [PC - 9, PC + 3]) { g.fillStyle = '#9fb3ae'; g.fillRect(term.x1 + 100, y, pier.x1 - term.x1 - 210, 6); }
+  for (const s of l.stands) {
+    for (let r = 0; r < 3; r++) {
+      const a = hallSlot(l, s, r * 10), b = hallSlot(l, s, r * 10 + 9);
+      g.fillStyle = '#c6d4d0'; rr(g, Math.min(a.x, b.x) - 6, a.y - 5, Math.abs(b.x - a.x) + 12, 10, 4); g.fill();
+    }
+    const c = P(l, s, 50, -50); g.fillStyle = '#1F7A8C'; rr(g, c.x - 7, c.y - 9, 14, 18, 3); g.fill();
+    const r0 = rotPt(l, s); g.fillStyle = '#7f8c93'; g.beginPath(); g.arc(r0.x, r0.y, 10, 0, 7); g.fill();
+  }
+
+  // signs and decor
+  sign(g, 620, 336, 'CHECK-IN'); sign(g, 965, 336, 'SECURITY'); sign(g, 1110 + (term.x1 - 1110) / 2, PC - 230, 'SHOPS & DINING'); sign(g, term.x1 + 50, 625, `GATES B1-B${def.slots.gates}  >>`);
+  g.fillStyle = '#1F7A8C'; rr(g, 386, 700, 18, 100, 4); g.fill();
+  g.save(); g.translate(395, 750); g.rotate(-Math.PI / 2); txt(g, 'DEPARTURES', 0, 4, '#fff', 11, 'center', 800); g.restore();
+  const hx = term.x1 + 120;
+  g.fillStyle = '#7a8086'; g.fillRect(hx, 1350, 340, 120); g.fillStyle = '#8f969c'; g.fillRect(hx, 1350, 340, 18); txt(g, 'HANGAR', hx + 170, 1420, '#e9ecee', 18, 'center', 900);
+  for (const x of [hx + 490, hx + 550, hx + 610]) { g.fillStyle = '#dfe3e6'; g.beginPath(); g.arc(x, 1410, 24, 0, 7); g.fill(); g.strokeStyle = '#a9b1b6'; g.lineWidth = 2; g.stroke(); }
+  g.fillStyle = '#8b949b'; g.beginPath(); g.arc(T.inX - 30, 1400, 26, 0, 7); g.fill(); g.fillStyle = '#7ab8c9'; g.beginPath(); g.arc(T.inX - 30, 1400, 16, 0, 7); g.fill();
+  txt(g, 'TOWER', T.inX - 30, 1446, '#5b6a73', 11, 'center', 800); txt(g, 'PARKING', 115, 1440, '#5b6a73', 13, 'center', 900);
+  for (let i = 0; i < 70 + W / 60; i++) {
+    const x = srand() * W, y = srand() * H;
+    if ((x > 200 && x < 420) || (x > 410 && x < term.x1 + 10 && y > 130 && y < 1190) || (x > term.x1 - 10 && x < T.rx + 80 && y > 20 && y < 1330) || (x < 215 && y > 100 && y < 1420)) continue;
+    decor(g, def.biome, x, y, 10 + srand() * 10, srand());
+  }
+  return cv;
+}
+export function miniMap(bg: HTMLCanvasElement, w = 240): HTMLCanvasElement {
+  const m = mk(w, Math.round(w * bg.height / bg.width)); m.getContext('2d')!.drawImage(bg, 0, 0, m.width, m.height); return m;
+}
