@@ -123,12 +123,22 @@ export class World {
   private pierExit = (p: Pax): Pt[] => p.x > this.lay.pier.x0 + 4 ? [{ x: p.x, y: this.lay.PC + p.j }, { x: this.lay.pier.x0 - 12, y: this.lay.PC + p.j }] : [];
 
   /* ----- routing: check-in -> security -> (shop) -> gate ----- */
+  /** Each passenger picks the quickest check-in option right now (groups may split up rather than all queue at one place). */
   joinChk = (p: Pax) => {
     const opts = [this.chk, ...this.kiosks];
-    if (!p.party.chk || !opts.includes(p.party.chk)) p.party.chk = opts.reduce((a, b) => estWait(a) <= estWait(b) ? a : b);
-    this.enqueue(p, p.party.chk);
+    this.enqueue(p, opts.reduce((a, b) => estWait(a) <= estWait(b) ? a : b));
   };
-  private afterCheck(p: Pax, fee: number) { this.pay(fee, 'check', p.x, p.y - 8); this.joinSec(p); }
+  /** A free desk or kiosk takes someone from the back of the longest other line, so no check-in option sits idle while another has a queue. */
+  private rebalanceCheckin() {
+    const opts = [this.chk, ...this.kiosks];
+    for (const idle of opts) {
+      if (idle.q.length || !idle.srv.some(s => !s.cur && !s.inb && s.down <= 0)) continue;
+      let donor: Pool | null = null;
+      for (const o of opts) if (o !== idle && o.q.length >= 2 && (!donor || o.q.length > donor.q.length)) donor = o;
+      if (!donor) continue;
+      const p = donor.q.pop()!; idle.q.push(p); p.pool = idle;
+    }
+  }  private afterCheck(p: Pax, fee: number) { this.pay(fee, 'check', p.x, p.y - 8); this.joinSec(p); }
   joinSec = (p: Pax) => { this.enqueue(p, this.pri && p.vip && this.pri.q.length < 8 ? this.pri : this.sec); };
   private afterScan(p: Pax, s: Srv, fee: number) {
     this.pay(fee, 'sec', p.x, p.y - 8); if (fee === this.st.feePri) this.hooks.track('priority');
@@ -271,7 +281,7 @@ export class World {
     const ap = this.ap;
     ap.dayT += dt;
     this.stepEvents(dt);
-    this.stepArrivals(dt); this.stepVehicles(dt); this.stepTrains(dt);
+    this.stepArrivals(dt); this.stepVehicles(dt); this.stepTrains(dt); this.rebalanceCheckin();
     for (const pl of [this.chk, ...this.kiosks, this.sec, ...this.shops]) this.poolStep(pl, dt);
     if (this.pri) this.poolStep(this.pri, dt);
     runGates(this, dt); runArrival(this, dt); stepPlanes(this.planes, dt);

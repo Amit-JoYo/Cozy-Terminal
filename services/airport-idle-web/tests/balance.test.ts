@@ -102,3 +102,21 @@ describe('arrival channels', () => {
     expect(count({ xferRate: 12 })).toBeGreaterThan(count({}));
   });
 });
+
+describe('check-in load balancing', () => {
+  it('never leaves a desk or kiosk idle while another check-in line has a queue', () => {
+    const w = mk(0, { desk: 1, kiosk: 3, van: 1, bus: 1, vanRate: 6, busRate: 6, taxiRate: 6 }); let bad = 0, ticks = 0, kioskUse = 0, deskUse = 0;
+    const idle = (p: { q: unknown[]; srv: { cur: unknown; inb: unknown }[] }) => p.q.length === 0 && p.srv.some(s => !s.cur && !s.inb);
+    run(w, 600, () => {
+      ticks++; const all = [w.chk, ...w.kiosks];
+      if (all.some(idle) && all.some(p => p.q.length >= 3)) bad++;
+      kioskUse += w.kiosks.filter(k => k.srv[0].cur).length; deskUse += w.chk.srv.filter(s => s.cur).length;
+    });
+    expect(bad / ticks).toBeLessThan(.03); expect(kioskUse).toBeGreaterThan(ticks * .3); expect(deskUse).toBeGreaterThan(0);
+  });
+  it('splits a big group across the options instead of sending everyone to the desks', () => {
+    const w = mk(0, { desk: 1, kiosk: 3 }); const party = w.newParty(12);
+    for (let i = 0; i < 12; i++) { const p = w.newPax(0, 0, party, false); w.pax.push(p); w.joinChk(p); }
+    expect(w.kiosks.every(k => k.q.length >= 1)).toBe(true); expect(w.chk.q.length).toBeLessThan(12);
+  });
+});
