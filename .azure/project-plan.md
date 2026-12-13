@@ -194,3 +194,11 @@ Round 5 decision: balance and depth. Airports differ in build slots and arrival 
 2. Run **azure-project-integrate** to wire the frontend to live data, smoke-test the backend, and create the migrations
 3. Run **azure-debug-plan** → **azure-debug-generate** for Docker emulators and VS Code debugging
 4. Run the **azure-deploy** agent when ready; it uses **azure-app-onboard** for architecture, cost estimation, IaC generation, provisioning, and health verification
+
+## 10. Playtest build (current state)
+
+- Frontend-only, deployed to GitHub Pages by GitHub Actions (tests + production smoke test before deploy).
+- Languages: English and Hebrew with nikud (RTL), keyed by English text; see README.
+- Tester tools: save backup, feedback issue link, error report, perf badge. Optional art pack in public/art.
+- Balance was tuned with a progression bot (second airport after about an hour, full world tour in about six hours of focused play).
+

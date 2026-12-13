@@ -7,6 +7,7 @@ import { termLevel } from '../sim/stats';
 import { fmt, fmtShort } from '../sim/util';
 import { Icon } from './icons';
 import { useStore } from './hooks';
+import { t } from '../i18n';
 import './worldmap.css';
 
 /* ---------- map art: hand-authored low-poly land in lon/lat, projected like the pins ---------- */
@@ -118,17 +119,18 @@ const MapArt = memo(function MapArt() {
 /* ---------- helpers ---------- */
 const SHORT: Record<string, string> = { pinewood: 'Pinewood', harbor: 'Harbor City', summit: 'Summit', sunport: 'Sunport', lagoon: 'Lagoon', frostgate: 'Frostgate', dragon: 'Dragon Bay', outback: 'Outback' };
 const LABEL_SIDE: Record<string, string> = { pinewood: 'bottom', harbor: 'right', summit: 'right', sunport: 'bottom', lagoon: 'right', frostgate: 'left', dragon: 'bottom', outback: 'left' };
-const shortName = (a: AirportDef) => SHORT[a.id] ?? a.name.split(' ')[0];
+const shortName = (a: AirportDef) => t(SHORT[a.id] ?? a.name.split(' ')[0]);
 
 type Status = 'active' | 'owned' | 'sale' | 'locked';
 const STATUS_ICON: Record<Status, string> = { active: 'plane', owned: 'home', sale: 'coin', locked: 'lock' };
-const STATUS_TEXT: Record<Status, string> = { active: 'You are here', owned: 'Owned', sale: 'For sale', locked: 'Locked' };
+const statusText = (s: Status) => s === 'active' ? t('You are here') : s === 'owned' ? t('Owned') : s === 'sale' ? t('For sale') : t('Locked');
+const reqText = (a: AirportDef) => a.requires ? t('{name} terminal level {n}', { name: t(airportById(a.requires.airport).name), n: a.requires.level }) : '';
 
 function eventWarnings(a: AirportDef): { icon: string; text: string }[] {
   const out: { icon: string; text: string }[] = [];
-  if (a.events.storm >= 1.5) out.push({ icon: 'storm', text: 'Frequent storms' });
-  if (a.events.rush >= 2) out.push({ icon: 'clock', text: 'Constant rush hours' });
-  if (a.events.strike >= 1.2) out.push({ icon: 'bolt', text: 'Staff breaks' });
+  if (a.events.storm >= 1.5) out.push({ icon: 'storm', text: t('Frequent storms') });
+  if (a.events.rush >= 2) out.push({ icon: 'clock', text: t('Constant rush hours') });
+  if (a.events.strike >= 1.2) out.push({ icon: 'bolt', text: t('Staff breaks') });
   return out;
 }
 
@@ -158,8 +160,8 @@ export function WorldMap() {
 
   useEffect(() => {
     if (!won) return;
-    const t = setTimeout(() => store.openWorld(false), reduced ? 0 : 1100);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => store.openWorld(false), reduced ? 0 : 1100);
+    return () => clearTimeout(timer);
   }, [won, reduced, store]);
 
   const info: Info[] = AIRPORTS.map(def => {
@@ -178,31 +180,31 @@ export function WorldMap() {
   const visit = (id: string) => { store.switchAirport(id); store.openWorld(false); };
 
   const aria = (i: Info) => {
-    const n = i.def.name;
-    if (i.status === 'active') return `${n}, you are here, terminal level ${i.level}`;
-    if (i.status === 'owned') return `${n}, owned, terminal level ${i.level}`;
-    if (i.status === 'sale') return `${n}, for sale, ${fmt(i.def.unlockCost)} coins`;
-    return `${n}, locked, requires ${i.st.reqText}`;
+    const name = t(i.def.name);
+    if (i.status === 'active') return t('{name}, you are here, terminal level {n}', { name, n: i.level });
+    if (i.status === 'owned') return t('{name}, owned, terminal level {n}', { name, n: i.level });
+    if (i.status === 'sale') return t('{name}, for sale, {price} coins', { name, price: fmt(i.def.unlockCost) });
+    return t('{name}, locked, requires {req}', { name, req: reqText(i.def) });
   };
 
   return (
-    <div className={'worldmap' + (reduced ? ' wm-calm' : '')} ref={rootRef} tabIndex={-1} role="dialog" aria-label="World map"
+    <div className={'worldmap' + (reduced ? ' wm-calm' : '')} ref={rootRef} tabIndex={-1} role="dialog" aria-label={t('World map')}
       onKeyDown={e => { if (e.code === 'Space') e.stopPropagation(); }}>
       <div className="wm-bar">
         <div className="wm-title">
           <span className="wm-globe"><Icon n="globe" size={22} /></span>
           <div className="wm-titletext">
-            <h2>World map</h2>
+            <h2>{t('World map')}</h2>
             {ready > 0
-              ? <small className="wm-ready"><Icon n="star" size={13} fill /> {ready} airport{ready > 1 ? 's' : ''} ready to buy</small>
-              : <small>{owned.length} of {AIRPORTS.length} airports open</small>}
+              ? <small className="wm-ready"><Icon n="star" size={13} fill /> {ready === 1 ? t('{n} airport ready to buy', { n: ready }) : t('{n} airports ready to buy', { n: ready })}</small>
+              : <small>{t('{n} of {total} airports open', { n: owned.length, total: AIRPORTS.length })}</small>}
           </div>
         </div>
         <div className="wm-stats">
-          <div className="wm-stat" title="Passive income of all your airports"><Icon n="plane" size={16} /><b>+{fmtShort(income)}</b><small>coins/min</small></div>
-          <div className="wm-stat coin"><Icon n="coin" size={16} /><b>{fmtShort(coins)}</b><small>coins</small></div>
+          <div className="wm-stat" title={t('Passive income of all your airports')}><Icon n="plane" size={16} /><b>+{fmtShort(income)}</b><small>{t('coins/min')}</small></div>
+          <div className="wm-stat coin"><Icon n="coin" size={16} /><b>{fmtShort(coins)}</b><small>{t('coins')}</small></div>
         </div>
-        <button className="wm-close" onClick={() => store.openWorld(false)} aria-label="Close world map"><Icon n="close" size={20} /></button>
+        <button className="wm-close" onClick={() => store.openWorld(false)} aria-label={t('Close world map')}><Icon n="close" size={20} /></button>
       </div>
 
       <div className="wm-body">
@@ -242,11 +244,11 @@ export function WorldMap() {
                     <span className="wm-hit" />
                     {status === 'active' && <span className="wm-ring" />}
                     <span className="wm-dot"><Icon n={STATUS_ICON[status]} size={18} /></span>
-                    {isNew && <span className="wm-new">NEW</span>}
+                    {isNew && <span className="wm-new">{t('NEW')}</span>}
                     <span className={`wm-label ${LABEL_SIDE[def.id] ?? 'bottom'}`}>
                       <b>{shortName(def)}</b>
                       {status === 'sale' && <small className="price">{fmtShort(def.unlockCost)}</small>}
-                      {(status === 'owned' || status === 'active') && <small className="lvl">Lv {i.level}</small>}
+                      {(status === 'owned' || status === 'active') && <small className="lvl">{t('Lv {n}', { n: i.level })}</small>}
                     </span>
                   </button>
                 );
@@ -254,10 +256,10 @@ export function WorldMap() {
               {won && <WinBurst def={airportById(won)} />}
             </div>
             </div>
-            {won && <div className="wm-won" role="status"><Icon n="star" size={20} fill /> Welcome to {airportById(won).name}!</div>}
+            {won && <div className="wm-won" role="status"><Icon n="star" size={20} fill /> {t('Welcome to {name}!', { name: t(airportById(won).name) })}</div>}
           </div>
 
-          <nav className="wm-list" aria-label="Airports">
+          <nav className="wm-list" aria-label={t('Airports')}>
             {info.map(i => (
               <button key={i.def.id} type="button" className={`wm-chip ${i.status}${sel === i.def.id ? ' sel' : ''}`} aria-pressed={sel === i.def.id} aria-label={aria(i)}
                 onClick={() => setSel(i.def.id)}>
@@ -293,53 +295,53 @@ function Detail({ info, coins, onBuy, onVisit }: { info: Info; coins: number; on
   const head: CSSProperties = { background: `linear-gradient(135deg, ${def.palette.grass}, ${def.palette.plaza})` };
 
   let action: ReactElement;
-  if (status === 'active') action = <Button size="large" appearance="primary" disabled className="wm-action" icon={<Icon n="plane" size={18} />}>You are here</Button>;
-  else if (status === 'owned') action = <Button size="large" appearance="primary" className="wm-action" icon={<Icon n="plane" size={18} />} onClick={() => onVisit(def.id)}>Visit</Button>;
-  else if (st.affordable) action = <Button size="large" appearance="primary" className="wm-action wm-buy" icon={<Icon n="coin" size={18} />} onClick={() => onBuy(def.id)}>Buy for {fmtShort(def.unlockCost)} coins</Button>;
-  else if (st.reqMet) action = <Button size="large" disabled className="wm-action" icon={<Icon n="coin" size={18} />}>Need {fmtShort(missing)} more coins</Button>;
-  else action = <Button size="large" disabled className="wm-action" icon={<Icon n="lock" size={18} />}>Locked</Button>;
+  if (status === 'active') action = <Button size="large" appearance="primary" disabled className="wm-action" icon={<Icon n="plane" size={18} />}>{t('You are here')}</Button>;
+  else if (status === 'owned') action = <Button size="large" appearance="primary" className="wm-action" icon={<Icon n="plane" size={18} />} onClick={() => onVisit(def.id)}>{t('Visit')}</Button>;
+  else if (st.affordable) action = <Button size="large" appearance="primary" className="wm-action wm-buy" icon={<Icon n="coin" size={18} />} onClick={() => onBuy(def.id)}>{t('Buy for {price} coins', { price: fmtShort(def.unlockCost) })}</Button>;
+  else if (st.reqMet) action = <Button size="large" disabled className="wm-action" icon={<Icon n="coin" size={18} />}>{t('Need {n} more coins', { n: fmtShort(missing) })}</Button>;
+  else action = <Button size="large" disabled className="wm-action" icon={<Icon n="lock" size={18} />}>{t('Locked')}</Button>;
 
   return (
-    <aside className="wm-card" aria-label={`${def.name} details`}>
+    <aside className="wm-card" aria-label={t('{name} details', { name: t(def.name) })}>
       <div className="wm-cardbody">
         <div className={`wm-cardhead ${status}`} style={head}>
-          <span className="wm-badge"><Icon n={STATUS_ICON[status]} size={13} /> {STATUS_TEXT[status]}</span>
-          <h3>{def.name}</h3>
-          <small>{def.region}</small>
+          <span className="wm-badge"><Icon n={STATUS_ICON[status]} size={13} /> {statusText(status)}</span>
+          <h3>{t(def.name)}</h3>
+          <small>{t(def.region)}</small>
         </div>
-        <p className="wm-tag">{def.tagline}</p>
-        <p className="wm-challenge"><b>Challenge:</b> {def.challenge}</p>
+        <p className="wm-tag">{t(def.tagline)}</p>
+        <p className="wm-challenge"><b>{t('Challenge:')}</b> {t(def.challenge)}</p>
         <div className="wm-facts">
-          <span><Icon n="plane" size={14} />{s.gates} gates</span>
-          <span><Icon n="shield" size={14} />{s.lanes} lanes</span>
-          <span><Icon n="desk" size={14} />{s.desks} desks</span>
-          <span><Icon n="bag" size={14} />{s.shopsPerRow * 2} shop slots</span>
-          <span className="money"><Icon n="coin" size={14} />income x{+def.incomeMul.toFixed(2)}</span>
+          <span><Icon n="plane" size={14} />{t('{n} gates', { n: s.gates })}</span>
+          <span><Icon n="shield" size={14} />{t('{n} lanes', { n: s.lanes })}</span>
+          <span><Icon n="desk" size={14} />{t('{n} desks', { n: s.desks })}</span>
+          <span><Icon n="bag" size={14} />{t('{n} shop slots', { n: s.shopsPerRow * 2 })}</span>
+          <span className="money"><Icon n="coin" size={14} />{t('income x{n}', { n: +def.incomeMul.toFixed(2) })}</span>
         </div>
         <div className="wm-warns">
-          {warns.length > 0 ? warns.map(w => <span key={w.text}><Icon n={w.icon} size={14} />{w.text}</span>) : <span className="calm">Calm skies, no special hazards</span>}
+          {warns.length > 0 ? warns.map(w => <span key={w.text}><Icon n={w.icon} size={14} />{w.text}</span>) : <span className="calm">{t('Calm skies, no special hazards')}</span>}
         </div>
 
         {st.unlocked ? (
           <div className="wm-kpis">
-            <div><small>Terminal level</small><b>{level}</b></div>
-            <div><small>Passengers</small><b>{fmtShort(st.ap.pax)}</b></div>
-            <div><small>Coins / min</small><b>{fmtShort(st.ap.rate)}</b></div>
+            <div><small>{t('Terminal level')}</small><b>{level}</b></div>
+            <div><small>{t('Passengers')}</small><b>{fmtShort(st.ap.pax)}</b></div>
+            <div><small>{t('Coins / min')}</small><b>{fmtShort(st.ap.rate)}</b></div>
           </div>
         ) : (
           <div className="wm-unlock">
-            <div className="wm-price"><Icon n="coin" size={18} /><b>{fmt(def.unlockCost)}</b><small>coins to open</small></div>
+            <div className="wm-price"><Icon n="coin" size={18} /><b>{fmt(def.unlockCost)}</b><small>{t('coins to open')}</small></div>
             {req && (
               <div className={'wm-req' + (st.reqMet ? ' met' : '')}>
-                <div className="wm-reqtext"><Icon n={st.reqMet ? 'star' : 'link'} size={14} fill={st.reqMet} /> {st.reqMet ? 'Requirement met' : 'Requires'}: {st.reqText}</div>
+                <div className="wm-reqtext"><Icon n={st.reqMet ? 'star' : 'link'} size={14} fill={st.reqMet} /> {st.reqMet ? t('Requirement met: {req}', { req: reqText(def) }) : t('Requires: {req}', { req: reqText(def) })}</div>
                 <div className="wm-track" aria-hidden="true"><i style={{ width: Math.min(100, reqLevel / req.level * 100) + '%' }} /></div>
-                <small>{reqDef!.name.split(' ')[0]} is level {reqLevel}{st.reqMet ? '' : `, needs ${req.level}`}</small>
+                <small>{st.reqMet ? t('{name} is level {n}', { name: shortName(reqDef!), n: reqLevel }) : t('{name} is level {n}, needs {need}', { name: shortName(reqDef!), n: reqLevel, need: req.level })}</small>
               </div>
             )}
             {st.reqMet && !st.affordable && (
               <div className="wm-req met">
                 <div className="wm-track coin" aria-hidden="true"><i style={{ width: Math.min(100, coins / def.unlockCost * 100) + '%' }} /></div>
-                <small>{fmtShort(Math.min(coins, def.unlockCost))} of {fmtShort(def.unlockCost)} coins saved</small>
+                <small>{t('{a} of {b} coins saved', { a: fmtShort(Math.min(coins, def.unlockCost)), b: fmtShort(def.unlockCost) })}</small>
               </div>
             )}
           </div>

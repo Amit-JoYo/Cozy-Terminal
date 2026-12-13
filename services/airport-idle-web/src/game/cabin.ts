@@ -3,6 +3,7 @@ import { seatX, seatY, doorPt, rotPt } from '../sim/planes';
 import { clamp, dist } from '../sim/util';
 import type { World } from '../sim/world';
 import { rr, txt } from './paint';
+import { t } from '../i18n';
 
 export const CAB_W = 800, CAB_H = 180;
 
@@ -11,11 +12,11 @@ export function drawCabin(c: CanvasRenderingContext2D, w: World, gi: number) {
   const g = w.gates[gi] ?? w.gates[0]; if (!g) return;
   const dot = (x: number, y: number, col: string) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); c.fillStyle = '#f1c9a4'; c.beginPath(); c.arc(x + 4, y, 3.4, 0, 7); c.fill(); };
   c.clearRect(0, 0, CAB_W, CAB_H); c.fillStyle = '#e9eff0'; c.fillRect(0, 0, CAB_W, CAB_H); c.fillStyle = '#d9e7e3'; c.fillRect(0, 0, 150, CAB_H);
-  txt(c, 'GATE ' + g.name, 14, 20, '#1F7A8C', 13, 'left', 800); txt(c, g.hall.length + ' waiting in hall', 14, 168, '#5b6a73', 11, 'left', 700);
+  txt(c, t('GATE {name}', { name: g.name }), 14, 20, '#1F7A8C', 13, 'left', 800); txt(c, t('{n} waiting in hall', { n: g.hall.length }), 14, 168, '#5b6a73', 11, 'left', 700);
   c.fillStyle = '#1F7A8C'; rr(c, 126, 62, 10, 36, 3); c.fill(); c.fillStyle = '#F2A541'; c.beginPath(); c.arc(131, 112, 6, 0, 7); c.fill();
   c.fillStyle = '#aeb9bf'; rr(c, 150, 76, 100, 28, 6); c.fill(); c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 1;
   for (let x = 158; x < 250; x += 10) { c.beginPath(); c.moveTo(x, 76); c.lineTo(x, 104); c.stroke(); }
-  txt(c, 'JET BRIDGE', 200, 70, '#6b7a86', 10);
+  txt(c, t('JET BRIDGE'), 200, 70, '#6b7a86', 10);
   c.fillStyle = '#fffdf8'; c.strokeStyle = '#a9b6bc'; c.lineWidth = 3;
   c.beginPath(); c.moveTo(250, 8); c.lineTo(690, 8); c.quadraticCurveTo(790, 8, 790, 90); c.quadraticCurveTo(790, 172, 690, 172); c.lineTo(250, 172); c.closePath(); c.fill(); c.stroke();
   c.fillStyle = '#e4ecee'; c.fillRect(256, 85, 520, 10); c.fillStyle = '#9ec6d0'; for (let x = 300; x < 760; x += 40) { c.fillRect(x, 4, 18, 5); c.fillRect(x, 171, 18, 5); }
@@ -39,7 +40,7 @@ export function drawCabin(c: CanvasRenderingContext2D, w: World, gi: number) {
     dot(p.cx!, p.cy!, p.col);
     if (p.cs === 'stow') { c.fillStyle = '#6b5236'; rr(c, p.cx! - 5, p.cy! - 20, 12, 8, 2); c.fill(); }
   }
-  const msg = g.state === 'away' ? (w.storm ? 'Storm: flights are on hold' : `Waiting for the next flight (${Math.max(0, Math.ceil(g.t))}s)`) : g.state === 'arriving' ? 'Aircraft landing and taxiing in...'
-    : g.state === 'closing' ? 'Doors closing, jet bridge retracting' : g.state === 'pushback' ? 'Pushback: the tug moves the aircraft out' : g.br < 1 ? 'Jet bridge docking...' : '';
+  const msg = g.state === 'away' ? (w.storm ? t('Storm: flights are on hold') : t('Waiting for the next flight ({n}s)', { n: Math.max(0, Math.ceil(g.t)) })) : g.state === 'arriving' ? t('Aircraft landing and taxiing in...')
+    : g.state === 'closing' ? t('Doors closing, jet bridge retracting') : g.state === 'pushback' ? t('Pushback: the tug moves the aircraft out') : g.br < 1 ? t('Jet bridge docking...') : '';
   if (msg) { c.fillStyle = 'rgba(233,239,240,.82)'; c.fillRect(250, 10, 540, 160); txt(c, msg, 520, 94, '#5b6a73', 15, 'center', 800); }
 }

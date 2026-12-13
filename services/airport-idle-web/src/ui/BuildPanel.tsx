@@ -2,6 +2,7 @@ import { Badge, Button, Tab, TabList } from '@fluentui/react-components';
 import { STATION_NAME, Station, TABS, incPct, upgradesFor } from '../sim/config';
 import { stationMul } from '../sim/stats';
 import { fmtShort } from '../sim/util';
+import { t } from '../i18n';
 import { Icon } from './icons';
 import { useStore } from './hooks';
 
@@ -11,11 +12,11 @@ export function BuildPanel() {
   const mul = (s: Station) => stationMul(w.ap.up, s);
   return (
     <div className="panelbody">
-      <div className="incomebar" aria-label="Income multiplier per station">
-        {(Object.keys(STATION_NAME) as Station[]).map(s => <div key={s} className="incchip"><small>{STATION_NAME[s]}</small><b>x{mul(s).toFixed(2)}</b></div>)}
+      <div className="incomebar" aria-label={t('Income multiplier per station')}>
+        {(Object.keys(STATION_NAME) as Station[]).map(s => <div key={s} className="incchip"><small>{t(STATION_NAME[s])}</small><b>x{mul(s).toFixed(2)}</b></div>)}
       </div>
       <TabList className="subtabs" selectedValue={tab} onTabSelect={(_, d) => { store.buildTab = d.value as typeof tab; store.publish(); }} size="small">
-        {TABS.map(t => <Tab key={t} value={t}>{t}</Tab>)}
+        {TABS.map(x => <Tab key={x} value={x}>{t(x)}</Tab>)}
       </TabList>
       <div className="ucards">
         {list.map(u => {
@@ -24,13 +25,13 @@ export function BuildPanel() {
             <div key={u.id} className={`ucard ${s.locked ? 'locked' : ''}`}>
               <div className="uic"><Icon n={s.locked ? 'lock' : u.icon} /></div>
               <div className="ubody">
-                <div className="row between"><b>{u.name}</b>{!one && <span className="muted small">Lv {s.l}/{s.max}</span>}</div>
-                <small>{u.eff}</small>
-                {u.st && boost > 0 && <small className="gain">+{boost}% {STATION_NAME[u.st]} income{one ? '' : ' per level'}</small>}
-                {s.locked && <small className="muted">{s.need ? `Build ${s.need} first` : `Unlocks at terminal level ${u.unlock}`}</small>}
+                <div className="row between"><b>{t(u.name)}</b>{!one && <span className="muted small">{t('Lv {l}/{max}', { l: s.l, max: s.max })}</span>}</div>
+                <small>{t(u.eff, u.args)}</small>
+                {u.st && boost > 0 && <small className="gain">{one ? t('+{n}% {station} income', { n: boost, station: t(STATION_NAME[u.st]) }) : t('+{n}% {station} income per level', { n: boost, station: t(STATION_NAME[u.st]) })}</small>}
+                {s.locked && <small className="muted">{s.need ? t('Build {name} first', { name: t(s.need) }) : t('Unlocks at terminal level {n}', { n: u.unlock ?? 0 })}</small>}
               </div>
-              {s.maxed ? <Badge appearance="tint" color="success">{one ? 'Built' : 'Maxed'}</Badge>
-                : <Button appearance="primary" size="small" disabled={!s.affordable} onClick={() => store.buy(u.id)}>{s.locked ? 'Locked' : <>{one ? 'Build' : 'Buy'} · {fmtShort(s.cost)}</>}</Button>}
+              {s.maxed ? <Badge appearance="tint" color="success">              {one ? t('Built') : t('Maxed')}</Badge>
+                              : <Button appearance="primary" size="small" disabled={!s.affordable} onClick={() => store.buy(u.id)}>{s.locked ? t('Locked') : one ? t('Build · {cost}', { cost: fmtShort(s.cost) }) : t('Buy · {cost}', { cost: fmtShort(s.cost) })}</Button>}
             </div>
           );
         })}

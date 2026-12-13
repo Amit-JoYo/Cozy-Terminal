@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { AIRPORTS, SHOPS, airportById } from '../sim/config';
 import { termLevel } from '../sim/stats';
 import { Rng, fmtShort, mulberry32 } from '../sim/util';
@@ -23,17 +24,17 @@ export const TRIALS: TrialDef[] = [
 export function describe(metric: string, n: number): string {
   const f = fmtShort(n);
   switch (metric) {
-    case 'pax': return `Serve ${f} passengers`;
-    case 'coins': return `Earn ${f} coins`;
-    case 'flight': return `Send off ${f} flights`;
-    case 'shop': return `Make ${f} shop sales`;
-    case 'buys': return `Buy ${f} upgrades`;
-    case 'cleanDay': return n === 1 ? 'Finish a day with no missed passengers' : `Finish ${f} days with no missed passengers`;
-    case 'priority': return `Fast-track ${f} passengers through the Priority Lane`;
-    case 'transfer': return `Process ${f} connecting passengers`;
-    case 'stormPax': return `Serve ${f} passengers during storms`;
-    case 'rushPax': return `Serve ${f} passengers during rush hours`;
-    case 'level': return `Reach terminal level ${f}`;
+    case 'pax': return t('Serve {n} passengers', { n: f });
+    case 'coins': return t('Earn {n} coins', { n: f });
+    case 'flight': return t('Send off {n} flights', { n: f });
+    case 'shop': return t('Make {n} shop sales', { n: f });
+    case 'buys': return t('Buy {n} upgrades', { n: f });
+    case 'cleanDay': return n === 1 ? t('Finish a day with no missed passengers') : t('Finish {n} days with no missed passengers', { n: f });
+    case 'priority': return t('Fast-track {n} passengers through the Priority Lane', { n: f });
+    case 'transfer': return t('Process {n} connecting passengers', { n: f });
+    case 'stormPax': return t('Serve {n} passengers during storms', { n: f });
+    case 'rushPax': return t('Serve {n} passengers during rush hours', { n: f });
+    case 'level': return t('Reach terminal level {n}', { n: f });
     default: return metric;
   }
 }

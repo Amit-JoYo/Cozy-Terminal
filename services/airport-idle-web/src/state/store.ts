@@ -1,5 +1,5 @@
 import { AIRPORTS, AirportDef, Tab, airportById, maxLevel, upCost, upgradeById, upgradesFor } from '../sim/config';
-import { setLang } from '../i18n';
+import { setLang, t } from '../i18n';
 import { World, Hooks } from '../sim/world';
 import { termLevel } from '../sim/stats';
 import type { SaveData, Settings } from '../sim/types';
@@ -40,15 +40,15 @@ export class GameStore {
     served: () => { this.save.lifePax++; },
     toast: m => this.toast(m),
     sfx: n => this.audio.play(n),
-    dayEnd: r => { if (r.missed === 0 && r.pax >= 20) this.track('cleanDay'); this.toast(`${this.def.name} day ${r.day} complete: ${r.pax} passengers, ${Math.round(r.coins).toLocaleString('en-US')} coins`); this.persist(); },
+    dayEnd: r => { if (r.missed === 0 && r.pax >= 20) this.track('cleanDay'); this.toast(t('{name} day {day} complete: {pax} passengers, {coins} coins', { name: t(this.def.name), day: r.day, pax: r.pax, coins: Math.round(r.coins).toLocaleString('en-US') })); this.persist(); },
   };
   private buildWorld() {
     this.world = new World(airportById(this.save.active), this.save.airports[this.save.active], this.hooks, undefined, this.save.perks);
     this.cabSel = 0;
   }
   toast(msg: string) {
-    const t = { id: this.toastId++, msg }; this.toasts = [...this.toasts.slice(-2), t]; this.publish();
-    setTimeout(() => { this.toasts = this.toasts.filter(x => x !== t); this.publish(); }, 4200);
+    const tt = { id: this.toastId++, msg }; this.toasts = [...this.toasts.slice(-2), tt]; this.publish();
+    setTimeout(() => { this.toasts = this.toasts.filter(x => x !== tt); this.publish(); }, 4200);
   }
 
   /** Coins for the time the game was closed: every airport earns its last coins/min, as if you were playing. */
@@ -87,7 +87,7 @@ export class GameStore {
   private checkAchievements() {
     for (const a of ACHIEVEMENTS) if (!this.save.achievements.includes(a.id) && a.test(this.save)) {
       this.save.achievements.push(a.id); this.save.coins += a.reward; this.save.lifeCoins += a.reward;
-      this.toast(`Achievement: ${a.name} (+${a.reward.toLocaleString('en-US')} coins)`); this.audio.play('levelup');
+      this.toast(t('Achievement: {name} (+{n} coins)', { name: t(a.name), n: a.reward.toLocaleString('en-US') })); this.audio.play('levelup');
     }
   }
   /** Chooses the on-map hint, fades timed hints and records finished ones so they are shown only once. */
@@ -115,19 +115,21 @@ export class GameStore {
     const s = this.upgradeState(id);
     if (s.locked || s.maxed || this.save.coins < s.cost) return false;
     this.save.coins -= s.cost; this.world.ap.up[id] = s.l + 1; this.world.sync();
-    this.track('buys'); this.audio.play('buy'); this.toast((silent ? 'Manager: ' : '') + (s.u.max === 1 ? `${s.u.name} built` : `${s.u.name} is now level ${s.l + 1}`)); this.persist(); this.publish();
+    this.track('buys'); this.audio.play('buy');
+    const msg = s.u.max === 1 ? t('{name} built', { name: t(s.u.name) }) : t('{name} is now level {n}', { name: t(s.u.name), n: s.l + 1 });
+    this.toast(silent ? t('Manager: {text}', { text: msg }) : msg); this.persist(); this.publish();
     return true;
   }
   airportStatus(a: AirportDef) {
     const ap = this.save.airports[a.id];
     const req = a.requires, reqLevel = req ? termLevel(this.save.airports[req.airport].pax, airportById(req.airport)) : 99;
     const reqMet = !req || reqLevel >= req.level;
-    return { ap, unlocked: ap.unlocked, reqMet, reqText: req ? `${airportById(req.airport).name} terminal level ${req.level}` : '', affordable: reqMet && this.save.coins >= a.unlockCost };
+    return { ap, unlocked: ap.unlocked, reqMet, reqText: req ? t('{name} terminal level {n}', { name: t(airportById(req.airport).name), n: req.level }) : '', affordable: reqMet && this.save.coins >= a.unlockCost };
   }
   unlockAirport(id: string): boolean {
     const a = airportById(id), s = this.airportStatus(a);
     if (s.unlocked || !s.affordable) return false;
-    this.save.coins -= a.unlockCost; s.ap.unlocked = true; s.ap.pax = Math.max(s.ap.pax, 3 * (this.save.perks.headstart ?? 0) * a.paxPerLevel); this.audio.play('levelup'); this.toast(`${a.name} is open for business!`);
+    this.save.coins -= a.unlockCost; s.ap.unlocked = true; s.ap.pax = Math.max(s.ap.pax, 3 * (this.save.perks.headstart ?? 0) * a.paxPerLevel); this.audio.play('levelup'); this.toast(t('{name} is open for business!', { name: t(a.name) }));
     this.switchAirport(id); return true;
   }
   switchAirport(id: string) {
@@ -163,10 +165,10 @@ export class GameStore {
   }
   private checkChallenges() {
     for (const it of this.save.daily.items) if (!it.claimed && !it.notified && dailyProgress(this.save, it) >= it.target) {
-      it.notified = true; this.toast(`Daily challenge done: ${describe(it.metric, it.target)}. Claim ${it.reward} diamonds in Goals.`); this.audio.play('levelup');
+      it.notified = true; this.toast(t('Daily challenge done: {text}. Claim {n} diamonds in Goals.', { text: describe(it.metric, it.target), n: it.reward })); this.audio.play('levelup');
     }
-    for (const t of TRIALS) if (!this.save.trials.includes(t.id) && !this.notified.has(t.id) && this.save.airports[t.airport].unlocked && trialProgress(this.save, t) >= t.target) {
-      this.notified.add(t.id); this.toast(`Trial complete: ${t.name}. Claim ${t.gems} diamonds in Goals.`); this.audio.play('levelup');
+    for (const tr of TRIALS) if (!this.save.trials.includes(tr.id) && !this.notified.has(tr.id) && this.save.airports[tr.airport].unlocked && trialProgress(this.save, tr) >= tr.target) {
+      this.notified.add(tr.id); this.toast(t('Trial complete: {name}. Claim {n} diamonds in Goals.', { name: t(tr.name), n: tr.gems })); this.audio.play('levelup');
     }
   }
   addGems(n: number) { this.save.gems += n; this.save.lifeGems += n; }
@@ -180,17 +182,17 @@ export class GameStore {
     const d = this.save.daily; if (d.bonusClaimed || !this.dailyAllClaimed()) return false;
     const streak = (d.lastFull === prevDate(d.date) ? d.streak : 0) + 1;
     d.bonusClaimed = true; d.streak = streak; d.lastFull = d.date; this.addGems(bonusGems(streak));
-    this.toast(`All daily challenges done! Streak ${streak}: +${bonusGems(streak)} diamonds`); this.audio.play('levelup'); this.persist(); this.publish(); return true;
+    this.toast(t('All daily challenges done! Streak {streak}: +{n} diamonds', { streak, n: bonusGems(streak) })); this.audio.play('levelup'); this.persist(); this.publish(); return true;
   }
   claimTrial(id: string): boolean {
-    const t = TRIALS.find(x => x.id === id); if (!t || this.save.trials.includes(id) || trialProgress(this.save, t) < t.target) return false;
-    this.save.trials.push(id); this.addGems(t.gems); this.audio.play('levelup'); this.persist(); this.publish(); return true;
+    const tr = TRIALS.find(x => x.id === id); if (!tr || this.save.trials.includes(id) || trialProgress(this.save, tr) < tr.target) return false;
+    this.save.trials.push(id); this.addGems(tr.gems); this.audio.play('levelup'); this.persist(); this.publish(); return true;
   }
   /** Number of rewards waiting to be claimed, shown as a dot on the Goals tab. */
   claimable(): number {
     const d = this.save.daily; let n = d.items.filter(i => !i.claimed && dailyProgress(this.save, i) >= i.target).length;
     if (this.dailyAllClaimed() && !d.bonusClaimed) n++;
-    return n + TRIALS.filter(t => !this.save.trials.includes(t.id) && this.save.airports[t.airport].unlocked && trialProgress(this.save, t) >= t.target).length;
+    return n + TRIALS.filter(tr => !this.save.trials.includes(tr.id) && this.save.airports[tr.airport].unlocked && trialProgress(this.save, tr) >= tr.target).length;
   }
   perkState(id: string) {
     const p = perkById(id), l = this.save.perks[id] ?? 0, cost = perkCost(p, l), maxed = p.kind === 'perk' && l >= p.max;
@@ -198,7 +200,7 @@ export class GameStore {
   }
   buyPerk(id: string): boolean {
     const s = this.perkState(id); if (s.p.kind !== 'perk' || !s.affordable) return false;
-    this.save.gems -= s.cost; this.save.perks[id] = s.l + 1; this.world.sync(); this.audio.play('buy'); this.toast(`${s.p.name} is now level ${s.l + 1}`); this.persist(); this.publish(); return true;
+    this.save.gems -= s.cost; this.save.perks[id] = s.l + 1; this.world.sync(); this.audio.play('buy'); this.toast(t('{name} is now level {n}', { name: t(s.p.name), n: s.l + 1 })); this.persist(); this.publish(); return true;
   }
   /** Time Warp: 30 minutes of income from every unlocked airport, right now. */
   useWarp(): boolean {
@@ -206,11 +208,11 @@ export class GameStore {
     for (const a of AIRPORTS) if (this.save.airports[a.id].unlocked) perMin += this.save.airports[a.id].rate;
     const coins = Math.floor(perMin * WARP_MINUTES); if (!s.affordable || coins < 1) return false;
     this.save.gems -= s.cost; this.save.coins += coins; this.save.lifeCoins += coins; this.addCounter('coins', coins);
-    this.toast(`Time Warp: +${coins.toLocaleString('en-US')} coins`); this.audio.play('levelup'); this.persist(); this.publish(); return true;
+    this.toast(t('Time Warp: +{n} coins', { n: coins.toLocaleString('en-US') })); this.audio.play('levelup'); this.persist(); this.publish(); return true;
   }
   useDouble(): boolean {
     const s = this.perkState('double'); if (!s.affordable) return false;
-    this.save.gems -= s.cost; this.save.boostT += BOOST_SECONDS; this.toast('Double income for one hour!'); this.audio.play('levelup'); this.persist(); this.publish(); return true;
+    this.save.gems -= s.cost; this.save.boostT += BOOST_SECONDS; this.toast(t('Double income for one hour!')); this.audio.play('levelup'); this.persist(); this.publish(); return true;
   }
   /** Airport Manager: spends coins on whatever relieves the longest line, and keeps a reserve for everything else. */
   autoManage(): string | null {

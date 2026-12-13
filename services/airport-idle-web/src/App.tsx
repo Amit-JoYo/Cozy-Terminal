@@ -12,6 +12,7 @@ import { StatsPanel } from './ui/StatsPanel';
 import { StatusPanel } from './ui/StatusPanel';
 import { Icon } from './ui/icons';
 import { StoreCtx, useIsMobile, useStore } from './ui/hooks';
+import { t } from './i18n';
 import { theme } from './ui/theme';
 
 const NAV: [PanelName, string, string][] = [['status', 'Airport', 'map'], ['build', 'Build', 'build'], ['goals', 'Goals', 'goals'], ['stats', 'Stats', 'chart'], ['settings', 'Settings', 'gear']];
@@ -40,15 +41,15 @@ function Shell() {
     return () => { removeEventListener('pointerdown', wake); removeEventListener('keydown', wake); removeEventListener('keydown', key); document.removeEventListener('visibilitychange', vis); removeEventListener('pagehide', hide); };
   }, [store]);
   const nav = (
-    <nav className="nav" aria-label="Game menu">
+    <nav className="nav" aria-label={t('Game menu')}>
       {NAV.map(([id, label, icon]) => (
         <button key={id} className={`navbtn ${store.panel === id && (!mobile || store.sheetOpen) ? 'on' : ''}`}
           onClick={() => mobile && store.panel === id && store.sheetOpen ? store.closeSheet() : store.setPanel(id)} aria-pressed={store.panel === id}>
-          <Icon n={icon} size={22} /><span>{label}</span>{id === 'goals' && store.claimable() > 0 && <i className="dot" aria-label="Rewards to claim" />}
+          <Icon n={icon} size={22} /><span>{t(label)}</span>{id === 'goals' && store.claimable() > 0 && <i className="dot" aria-label={t('Rewards to claim')} />}
         </button>
       ))}
       <button className={`navbtn ${store.worldOpen ? 'on' : ''}`} onClick={() => store.openWorld(!store.worldOpen)} aria-pressed={store.worldOpen}>
-        <Icon n="globe" size={22} /><span>World</span>
+        <Icon n="globe" size={22} /><span>{t('World')}</span>
       </button>
     </nav>
   );
@@ -56,15 +57,15 @@ function Shell() {
     <div className={`app ${mobile ? 'mobile' : 'desktop'} ${mobile && store.sheetOpen ? 'sheeted' : ''}`}>
       <Header />
       <main>
-        <ErrorBoundary label="airport view"><Suspense fallback={<div className="stage"><Loading text="Loading the airport..." /></div>}><Stage /></Suspense></ErrorBoundary>
+        <ErrorBoundary label="airport view"><Suspense fallback={<div className="stage"><Loading text={t('Loading the airport...')} /></div>}><Stage /></Suspense></ErrorBoundary>
         {!mobile && <aside className="side">{nav}<div className="scroll"><PanelContent name={store.panel} /></div></aside>}
         {mobile && store.sheetOpen && (
-          <section className="sheet" aria-label={store.panel}>
-            <div className="sheethead"><b>{NAV.find(n => n[0] === store.panel)![1]}</b><button className="x" aria-label="Close" onClick={() => store.closeSheet()}><Icon n="close" size={20} /></button></div>
+          <section className="sheet"           aria-label={t(NAV.find(n => n[0] === store.panel)![1])}>
+                      <div className="sheethead"><b>{t(NAV.find(n => n[0] === store.panel)![1])}</b><button className="x" aria-label={t('Close')} onClick={() => store.closeSheet()}><Icon n="close" size={20} /></button></div>
             <div className="scroll"><PanelContent name={store.panel} /></div>
           </section>
         )}
-        {store.worldOpen && <ErrorBoundary label="world map"><Suspense fallback={<div className="worldmap"><Loading text="Opening the world map..." /></div>}><WorldMap /></Suspense></ErrorBoundary>}
+        {store.worldOpen && <ErrorBoundary label="world map"><Suspense fallback={<div className="worldmap"><Loading text={t('Opening the world map...')} /></div>}><WorldMap /></Suspense></ErrorBoundary>}
       </main>
       {mobile && nav}
     </div>

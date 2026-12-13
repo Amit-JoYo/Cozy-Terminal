@@ -3,16 +3,19 @@ import type { Layout } from '../sim/layout';
 import { hallSlot, my, P, rotPt } from '../sim/planes';
 import type { PlaneKind } from '../sim/stats';
 import { getArt } from './art';
+import { isRtl, t } from '../i18n';
 
 export type Ctx = CanvasRenderingContext2D;
 const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+/** Canvas text follows the language: Hebrew lays out right to left. Alignment stays physical (left/center), so signs keep their place. */
+export const textDir = (): CanvasDirection => isRtl() ? 'rtl' : 'ltr';
 
 export function rr(c: Ctx, x: number, y: number, w: number, h: number, r: number | number[]) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 export function txt(c: Ctx, t: string, x: number, y: number, col: string, size: number, align: CanvasTextAlign = 'center', weight = 700) {
-  c.fillStyle = col; c.font = `${weight} ${size}px "Noto Sans Hebrew",system-ui,"Segoe UI",sans-serif`; c.textAlign = align; c.fillText(t, x, y);
+  c.fillStyle = col; c.font = `${weight} ${size}px "Noto Sans Hebrew",system-ui,"Segoe UI",sans-serif`; c.textAlign = align; c.direction = textDir(); c.fillText(t, x, y);
 }
 function sign(g: Ctx, x: number, y: number, t: string) {
-  g.font = '800 13px "Noto Sans Hebrew",system-ui,sans-serif'; const tw = g.measureText(t).width + 26;
+  g.font = '800 13px "Noto Sans Hebrew",system-ui,sans-serif'; g.direction = textDir(); const tw = g.measureText(t).width + 26;
   g.fillStyle = 'rgba(0,0,0,.18)'; rr(g, x - tw / 2 + 2, y + 3, tw, 22, 5); g.fill();
   g.fillStyle = '#263544'; rr(g, x - tw / 2, y, tw, 22, 5); g.fill();
   g.fillStyle = '#f5c542'; g.textAlign = 'center'; g.fillText(t, x, y + 16);
@@ -115,12 +118,12 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
   g.fillStyle = '#7b838b'; g.fillRect(228, 0, 154, H); g.fillStyle = '#6a7279'; g.fillRect(228, 0, 4, H); g.fillRect(378, 0, 4, H);
   line(g, [[305, 0], [305, H]], 2, '#e8e4d4', [16, 14]);
   g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 2;
-  for (const by of l.bays) { g.strokeRect(316, by - 60, 56, 120); txt(g, 'DROP-OFF', 344, by + 74, 'rgba(255,255,255,.6)', 9); }
+  for (const by of l.bays) { g.strokeRect(316, by - 60, 56, 120); txt(g, t('DROP-OFF'), 344, by + 74, 'rgba(255,255,255,.6)', 9); }
   for (const cy of [250, 1250]) for (let x = 236; x < 376; x += 14) { g.fillStyle = '#e9e6da'; g.fillRect(x, cy - 16, 8, 32); }
   g.fillStyle = '#ddd5c2'; g.fillRect(382, 220, 38, 1060); g.fillStyle = 'rgba(31,122,140,.22)'; g.fillRect(368, 330, 52, 840);
-  g.fillStyle = '#8e959b'; rr(g, 450, 150, 360, 130, 10); g.fill(); txt(g, 'CAR RENTAL', 630, 140, '#5b6a73', 12, 'center', 800);
+  g.fillStyle = '#8e959b'; rr(g, 450, 150, 360, 130, 10); g.fill(); txt(g, t('CAR RENTAL'), 630, 140, '#5b6a73', 12, 'center', 800);
   for (let x = 470; x < 790; x += 32) { g.fillStyle = ['#f4f4f0', '#3d405b', '#c8472f'][Math.floor(srand() * 3)]; rr(g, x, 175, 20, 38, 4); g.fill(); rr(g, x, 220, 20, 38, 4); g.fill(); }
-  g.fillStyle = '#7b838b'; rr(g, 880, 160, 460, 110, 12); g.fill(); txt(g, 'BUS & SHUTTLE STATION', 1110, 150, '#5b6a73', 12, 'center', 800);
+  g.fillStyle = '#7b838b'; rr(g, 880, 160, 460, 110, 12); g.fill(); txt(g, t('BUS & SHUTTLE STATION'), 1110, 150, '#5b6a73', 12, 'center', 800);
   for (let x = 910; x < 1320; x += 100) { g.fillStyle = 'rgba(31,122,140,.5)'; g.fillRect(x, 240, 70, 14); g.fillStyle = '#1F7A8C'; rr(g, x + 4, 180, 30, 52, 5); g.fill(); }
 
   // airside pavement, taxiways, stands
@@ -154,7 +157,7 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
   g.save(); g.translate(RX, 1376); g.rotate(Math.PI); txt(g, '36', 0, 0, '#e9e9e9', 22, 'center', 900); g.restore();
   for (const ty of [220, 290, 1210, 1280]) { g.fillStyle = '#e9e9e9'; g.fillRect(RX - 26, ty, 10, 36); g.fillRect(RX + 16, ty, 10, 36); }
   g.fillStyle = '#f5c542'; for (let y = 40; y < 1470; y += 46) { g.beginPath(); g.arc(RX - 42, y, 2.2, 0, 7); g.fill(); g.beginPath(); g.arc(RX + 42, y, 2.2, 0, 7); g.fill(); }
-  g.save(); g.translate(RX + 75, 760); g.rotate(Math.PI / 2); txt(g, 'RUNWAY 18 / 36', 0, 0, 'rgba(60,70,60,.45)', 26, 'center', 900); g.restore();
+  g.save(); g.translate(RX + 75, 760); g.rotate(Math.PI / 2); txt(g, t('RUNWAY 18 / 36'), 0, 0, 'rgba(60,70,60,.45)', 26, 'center', 900); g.restore();
 
   // terminal building
   g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(420, 336, term.x1 - 406, 848);
@@ -206,19 +209,19 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
     line(g, [[0, ry - 7], [W, ry - 7]], 3, '#c9ced1'); line(g, [[0, ry + 7], [W, ry + 7]], 3, '#c9ced1');
     g.fillStyle = 'rgba(0,0,0,.14)'; rr(g, sx - 215, ry + 22, 440, 34, 6); g.fill();
     g.fillStyle = '#d8d2c4'; rr(g, sx - 220, ry + 20, 440, 32, 6); g.fill(); g.fillStyle = '#e9e4d6'; g.fillRect(sx - 214, ry + 24, 428, 4);
-    g.fillStyle = '#1F7A8C'; rr(g, sx - 90, ry + 36, 180, 12, 4); g.fill(); txt(g, 'TRAIN STATION', sx, ry + 46, '#fff', 9, 'center', 800);
+    g.fillStyle = '#1F7A8C'; rr(g, sx - 90, ry + 36, 180, 12, 4); g.fill(); txt(g, t('TRAIN STATION'), sx, ry + 46, '#fff', 9, 'center', 800);
     g.fillStyle = '#c9d1d6'; for (let x = sx - 200; x < sx + 210; x += 70) g.fillRect(x, ry + 24, 4, 4);
     g.fillStyle = '#c8472f'; g.fillRect(8, ry - 18, 26, 4); g.fillStyle = '#e9e9e2'; for (let x = 238; x < 372; x += 14) g.fillRect(x, ry - 16, 6, 32);
   }
   // signs and decor
-  sign(g, 620, 336, 'CHECK-IN'); sign(g, 965, 336, 'SECURITY'); sign(g, 1110 + (term.x1 - 1110) / 2, PC - 230, 'SHOPS & DINING'); sign(g, term.x1 + 50, 625, `GATES B1-B${def.slots.gates}  >>`);
+  sign(g, 620, 336, t('CHECK-IN')); sign(g, 965, 336, t('SECURITY')); sign(g, 1110 + (term.x1 - 1110) / 2, PC - 230, t('SHOPS & DINING')); sign(g, term.x1 + 50, 625, t('GATES B1-B{n}  >>', { n: def.slots.gates }));
   g.fillStyle = '#1F7A8C'; rr(g, 386, 700, 18, 100, 4); g.fill();
-  g.save(); g.translate(395, 750); g.rotate(-Math.PI / 2); txt(g, 'DEPARTURES', 0, 4, '#fff', 11, 'center', 800); g.restore();
+  g.save(); g.translate(395, 750); g.rotate(-Math.PI / 2); txt(g, t('DEPARTURES'), 0, 4, '#fff', 11, 'center', 800); g.restore();
   const hx = term.x1 + 120;
-  g.fillStyle = '#7a8086'; g.fillRect(hx, 1350, 340, 120); g.fillStyle = '#8f969c'; g.fillRect(hx, 1350, 340, 18); txt(g, 'HANGAR', hx + 170, 1420, '#e9ecee', 18, 'center', 900);
+  g.fillStyle = '#7a8086'; g.fillRect(hx, 1350, 340, 120); g.fillStyle = '#8f969c'; g.fillRect(hx, 1350, 340, 18); txt(g, t('HANGAR'), hx + 170, 1420, '#e9ecee', 18, 'center', 900);
   for (const x of [hx + 490, hx + 550, hx + 610]) { g.fillStyle = '#dfe3e6'; g.beginPath(); g.arc(x, 1410, 24, 0, 7); g.fill(); g.strokeStyle = '#a9b1b6'; g.lineWidth = 2; g.stroke(); }
   g.fillStyle = '#8b949b'; g.beginPath(); g.arc(T.inX - 30, 1400, 26, 0, 7); g.fill(); g.fillStyle = '#7ab8c9'; g.beginPath(); g.arc(T.inX - 30, 1400, 16, 0, 7); g.fill();
-  txt(g, 'TOWER', T.inX - 30, 1446, '#5b6a73', 11, 'center', 800); txt(g, 'PARKING', 115, 1440, '#5b6a73', 13, 'center', 900);
+  txt(g, t('TOWER'), T.inX - 30, 1446, '#5b6a73', 11, 'center', 800); txt(g, t('PARKING'), 115, 1440, '#5b6a73', 13, 'center', 900);
   for (let i = 0; i < 70 + W / 60; i++) {
     const x = srand() * W, y = srand() * H;
     if (Math.abs(y - l.rail.y) < 40 || (x > 200 && x < 420) || (x > 410 && x < term.x1 + 10 && y > 130 && y < 1190) || (x > term.x1 - 10 && x < T.rx + 80 && y > 20 && y < 1330) || (x < 215 && y > 100 && y < 1420)) continue;

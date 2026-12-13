@@ -76,6 +76,7 @@ export const SHOPS: ShopDef[] = [
 export interface UpgradeDef {
   id: string; tab: Tab; name: string; eff: string; base: number; g: number; max: number; icon: string;
   unlock?: number; st?: Station; inc?: number; kind?: 'shop'; chan?: Chan; req?: string; // req: another upgrade that must be built first
+  args?: Record<string, number>; // values for the {placeholders} of eff when it is shown through t()
 }
 const U = (tab: Tab, id: string, name: string, eff: string, base: number, g: number, max: number, icon: string, o: Partial<UpgradeDef> = {}): UpgradeDef =>
   ({ id, tab, name, eff, base, g, max, icon, ...o });
@@ -99,7 +100,7 @@ export const UPGRADES: UpgradeDef[] = [
   QUICK('Security', 'secQuick', 'Pre-Cleared Travellers', 520, 'sec'),
   U('Security', 'priority', 'Priority Lane', 'A fast lane for ~15% of passengers; pays a premium fee', 1100, 1, 1, 'star', { st: 'sec', inc: 0, unlock: 2 }),
   U('Security', 'incSec', 'Security Fees', 'Charge a little more per screening', 250, 1.7, 6, 'coin', { st: 'sec', inc: .15 }),
-  ...SHOPS.map(s => U('Shops', s.id, s.name, `Shoppers spend about ${s.spend} coins here`, s.base, 1, 1, 'bag', { st: 'shop', inc: 0, unlock: s.unlock, kind: 'shop' })),
+  ...SHOPS.map(s => U('Shops', s.id, s.name, 'Shoppers spend about {n} coins here', s.base, 1, 1, 'bag', { st: 'shop', inc: 0, unlock: s.unlock, kind: 'shop', args: { n: s.spend } })),
   SPEED('Shops', 'shopSpeed', 'Faster Service', 300, 'shop'),
   QUICK('Shops', 'shopQuick', 'Grab & Go', 600, 'shop'),
   U('Shops', 'shopQual', 'Better Quality', 'Better goods on the shelves', 350, 1.7, 6, 'star', { st: 'shop', inc: .12 }),

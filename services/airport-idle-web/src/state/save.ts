@@ -1,4 +1,4 @@
-import { detectLang } from '../i18n';
+import { detectLang, t } from '../i18n';
 import { AIRPORTS, OFFLINE_CAP_HOURS, SAVE_KEY, SAVE_VERSION } from '../sim/config';
 import type { AirportSave, SaveData, Settings } from '../sim/types';
 
@@ -20,10 +20,10 @@ const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<string, 
 /** Validates and normalises save data from storage or an imported file. Throws an Error with a player-friendly message. */
 export function parseSave(text: string): SaveData {
   let d: Record<string, unknown>;
-  try { d = JSON.parse(text); } catch { throw new Error('The text is not valid save JSON.'); }
-  if (typeof d !== 'object' || d === null || typeof d.v !== 'number') throw new Error('This file is not a Cozy Terminal save.');
-  if (d.v > SAVE_VERSION) throw new Error(`This save is from a newer game version (v${d.v}). This build supports up to v${SAVE_VERSION}.`);
-  while ((d.v as number) < SAVE_VERSION) { const m = MIGRATIONS[d.v as number]; if (!m) throw new Error(`Save version v${d.v} is no longer supported.`); d = m(d); d.v = (d.v as number) + 1; }
+  try { d = JSON.parse(text); } catch {   throw new Error(t('The text is not valid save JSON.')); }
+    if (typeof d !== 'object' || d === null || typeof d.v !== 'number') throw new Error(t('This file is not a Cozy Terminal save.'));
+    if (d.v > SAVE_VERSION) throw new Error(t('This save is from a newer game version (v{v}). This build supports up to v{max}.', { v: d.v, max: SAVE_VERSION }));
+    while ((d.v as number) < SAVE_VERSION) { const m = MIGRATIONS[d.v as number]; if (!m) throw new Error(t('Save version v{v} is no longer supported.', { v: d.v as number })); d = m(d); d.v = (d.v as number) + 1; }
   const base = freshSave(), src = d as Partial<SaveData>;
   const out: SaveData = { ...base, ...src, v: SAVE_VERSION, settings: { ...base.settings, ...(src.settings ?? {}) }, achievements: Array.isArray(src.achievements) ? src.achievements : [], hints: Array.isArray(src.hints) ? src.hints : [],
     perks: { ...(src.perks ?? {}) }, counters: { ...(src.counters ?? {}) }, trials: Array.isArray(src.trials) ? src.trials : [], daily: { ...base.daily, ...(src.daily ?? {}) } };

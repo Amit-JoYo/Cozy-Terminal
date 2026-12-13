@@ -27,12 +27,12 @@ function Minimap() {
     const r = e.currentTarget.getBoundingClientRect(), l = store.world.lay;
     sceneRef.current?.lookAt((e.clientX - r.left) / r.width * l.W, (e.clientY - r.top) / r.height * l.H);
   };
-  return <canvas ref={ref} className="minimap" aria-label="Airport map: tap to move the camera" onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); jump(e); }} onPointerMove={jump} />;
+  return <canvas ref={ref} className="minimap" aria-label={t('Airport map: tap to move the camera')} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); jump(e); }} onPointerMove={jump} />;
 }
 
 function PerfBadge() {
   const store = useStore(), g = sceneRef.current?.gfx();
-  return <div className="perf" aria-hidden="true">{g ? `${g.fps} fps · ${g.renderer} ${g.canvas[0]}x${g.canvas[1]} @${g.dpr}x · ${store.world.pax.length} pax` : '...'}</div>;
+  return <div className="perf" aria-hidden="true">{g ? t('{fps} fps · {renderer} {w}x{h} @{dpr}x · {n} pax', { fps: g.fps, renderer: g.renderer, w: g.canvas[0], h: g.canvas[1], dpr: g.dpr, n: store.world.pax.length }) : '...'}</div>;
 }
 
 const VIEWS: [ViewName, string][] = [['landside', 'Entrance'], ['terminal', 'Terminal'], ['gates', 'Gates'], ['runway', 'Runway'], ['all', 'All']];
@@ -64,31 +64,31 @@ export function Stage() {
     <div className="stage">
       <div ref={host} className="phaser" />
       <div className="cambar">
-        {VIEWS.map(([k, label]) => <Button key={k} size="small" appearance="outline" onClick={() => sceneRef.current?.goView(k)}>{label}</Button>)}
-        <Button size="small" appearance="outline" icon={<Icon n="plus" size={16} />} aria-label="Zoom in" onClick={() => sceneRef.current?.zoomBy(1.25)} />
-        <Button size="small" appearance="outline" icon={<Icon n="minus" size={16} />} aria-label="Zoom out" onClick={() => sceneRef.current?.zoomBy(.8)} />
+        {VIEWS.map(([k, label]) => <Button key={k} size="small" appearance="outline" onClick={() => sceneRef.current?.goView(k)}>        {t(label)}</Button>)}
+                <Button size="small" appearance="outline" icon={<Icon n="plus" size={16} />} aria-label={t('Zoom in')} onClick={() => sceneRef.current?.zoomBy(1.25)} />
+                <Button size="small" appearance="outline" icon={<Icon n="minus" size={16} />} aria-label={t('Zoom out')} onClick={() => sceneRef.current?.zoomBy(.8)} />
       </div>
       {ev && <div className={`banner ${ev.kind}`} role="status"><Icon n={ev.kind === 'storm' ? 'storm' : ev.kind === 'rush' ? 'bolt' : 'clock'} size={18} />
-        {ev.kind === 'storm' ? 'Storm: runway closed' : ev.kind === 'rush' ? 'Rush hour: extra arrivals' : 'Staff break: a desk or lane is closed'} · {Math.ceil(ev.t)}s</div>}
-      <div className="toasts" aria-live="polite">{store.toasts.map(t => <div key={t.id} className="toast">{t.msg}</div>)}</div>
-      {store.paused && <div className="paused" onClick={() => store.setPaused(false)}><span>PAUSED</span><small>tap to resume</small></div>}
+                {ev.kind === 'storm' ? t('Storm: runway closed') : ev.kind === 'rush' ? t('Rush hour: extra arrivals') : t('Staff break: a desk or lane is closed')} · {t('{n}s', { n: Math.ceil(ev.t) })}</div>}
+              <div className="toasts" aria-live="polite">{store.toasts.map(x => <div key={x.id} className="toast">{x.msg}</div>)}</div>
+              {store.paused && <div className="paused" onClick={() => store.setPaused(false)}><span>{t('PAUSED')}</span><small>{t('tap to resume')}</small></div>}
       {hint && offscreen && (
         <div className="hintchip" role="status">
           <span>{hint.text}</span>
           {hint.action === 'settings' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.setPanel('settings'); }}>{t('Open Settings')}</Button>
-            : hint.action === 'goals' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.setPanel('goals'); }}>Open Goals</Button>
-            : hint.action === 'world' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.openWorld(); }}>World map</Button>
-            : hint.anchor ? <Button size="small" appearance="primary" onClick={() => sceneRef.current?.lookAt(hint.anchor!.x, hint.anchor!.y, Math.max(.7, sceneRef.current.cssZoom()) * sceneRef.current.dpr)}>Show me</Button> : null}
-          <button className="x" aria-label="Dismiss hint" onClick={() => store.dismissHint()}><Icon n="close" size={16} /></button>
+            : hint.action === 'goals' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.setPanel('goals'); }}>{t('Open Goals')}</Button>
+            : hint.action === 'world' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.openWorld(); }}>{t('World map')}</Button>
+            : hint.anchor ? <Button size="small" appearance="primary" onClick={() => sceneRef.current?.lookAt(hint.anchor!.x, hint.anchor!.y, Math.max(.7, sceneRef.current.cssZoom()) * sceneRef.current.dpr)}>{t('Show me')}</Button> : null}
+          <button className="x" aria-label={t('Dismiss hint')} onClick={() => store.dismissHint()}><Icon n="close" size={16} /></button>
         </div>)}
       {!store.audio.started && !store.settings.muted && store.settings.sfx + store.settings.music > 0 && <div className="soundchip" role="status">{t('Tap anywhere to turn on sound')}</div>}
       {store.settings.showFps && <PerfBadge />}
       <Minimap />
       <Dialog open={!!store.away} onOpenChange={(_, d) => { if (!d.open) store.dismissAway(); }}>
         <DialogSurface><DialogBody>
-          <DialogTitle>Welcome back!</DialogTitle>
-          <DialogContent>Your airports kept earning while you were away for {store.away ? mmss(store.away.secs) : ''}: <b>+{store.away ? fmt(store.away.coins) : 0} coins</b>.</DialogContent>
-          <DialogActions><Button appearance="primary" onClick={() => store.dismissAway()}>Collect</Button></DialogActions>
+          <DialogTitle>{t('Welcome back!')}</DialogTitle>
+          <DialogContent>{t('Your airports kept earning while you were away for {time}:', { time: store.away ? mmss(store.away.secs) : '' })} <b>{t('+{n} coins', { n: store.away ? fmt(store.away.coins) : 0 })}</b></DialogContent>
+          <DialogActions><Button appearance="primary" onClick={() => store.dismissAway()}>{t('Collect')}</Button></DialogActions>
         </DialogBody></DialogSurface>
       </Dialog>
     </div>

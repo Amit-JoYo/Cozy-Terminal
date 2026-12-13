@@ -3,6 +3,7 @@ import { doorPt, follow, gqSlot, inboundPath, newPlane, outboundPath, P, pushbac
 import { PLANE_SCALE, seatMul, lv } from './stats';
 import type { Gate, Pax } from './types';
 import type { World } from './world';
+import { t } from '../i18n';
 
 export const LIVERY = ['#1F7A8C', '#F2A541', '#C8472F', '#6A4C93', '#2E8B57', '#1982C4'];
 
@@ -65,7 +66,7 @@ export function runGates(w: World, dt: number) {
       if (open && g.called < g.cap && g.hall.length && g.gq.length < 5 && g.call <= 0) {
         const p = g.hall.shift()!; p.st = 'gq'; p.seat = g.order[g.called++]; g.gq.push(p); g.call = .35;
       }
-      if (!g.scanning && g.gq.length && dist(g.gq[0], gqSlot(lay, g, 0)) < 5) { g.scanning = g.gq[0]; g.scan = w.rng() < st.inst.gate ? .05 : st.agentT; if (g.scan < .1) w.floater(g.gq[0].x, g.gq[0].y - 14, 'zip', '#2e8b57'); }
+      if (!g.scanning && g.gq.length && dist(g.gq[0], gqSlot(lay, g, 0)) < 5) { g.scanning = g.gq[0]; g.scan = w.rng() < st.inst.gate ? .05 : st.agentT; if (g.scan < .1) w.floater(g.gq[0].x, g.gq[0].y - 14, t('zip'), '#2e8b57'); }
       if (g.scanning) {
         g.scan -= dt;
         if (g.scan <= 0) {
@@ -75,7 +76,7 @@ export function runGates(w: World, dt: number) {
       }
       cabinStep(w, g, dt);
       const busy = g.gq.length || g.walking > 0 || g.cab.some(c => c.cs !== 'seated');
-      if ((!open || g.seated >= g.cap) && !busy) { g.state = 'closing'; w.hooks.track('flight'); w.say(`Flight from ${g.name} departing with ${g.seated} passengers`); w.hooks.sfx('chime'); }
+      if ((!open || g.seated >= g.cap) && !busy) { g.state = 'closing'; w.hooks.track('flight'); w.say(g.seated === 1 ? t('Flight from {name} departing with 1 passenger', { name: g.name }) : t('Flight from {name} departing with {n} passengers', { name: g.name, n: g.seated })); w.hooks.sfx('chime'); }
     } else if (g.state === 'closing') {
       if (g.br <= 0 && !w.storm) { g.state = 'pushback'; depart(w, g, () => { g.state = 'away'; g.t = st.gateWait; }); }
     }
@@ -93,7 +94,7 @@ export function runArrival(w: World, dt: number) {
       a.state = 'arriving'; a.kind = w.st.kind; a.scale = PLANE_SCALE[a.kind]; w.hooks.sfx('jet');
       a.plane = newPlane(LIVERY[5], inboundPath(lay, a), () => {
         const ar = w.st.arr.xfer; a.state = 'deplane'; a.n = Math.max(1, Math.round(intIn(w.rng, ar.min, ar.max) * ar.size)); a.emit = .3; a.party = w.newParty(a.n);
-        w.say(`Connecting flight parked at A1: ${a.n} transfer passengers`); w.hooks.toast(`Connecting flight arrived with ${a.n} passengers`); w.hooks.sfx('chime');
+        w.say(t('Connecting flight parked at A1: {n} transfer passengers', { n: a.n })); w.hooks.toast(t('Connecting flight arrived with {n} passengers', { n: a.n })); w.hooks.sfx('chime');
       }, a.kind);
       w.planes.push(a.plane);
     }

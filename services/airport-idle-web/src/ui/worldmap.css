@@ -161,3 +161,11 @@
   .wm-actions { padding: 8px 14px 10px; }
   .wm-won { font-size: 13px; padding: 8px 14px; }
 }
+
+/* Hebrew (RTL): keep the map geometry left-to-right so pins and routes stay put; mirror the small asymmetric paddings of the text pills */
+[dir='rtl'] .wm-map { direction: ltr; }
+[dir='rtl'] .wm-titletext small.wm-ready { padding-inline: 6px 9px; }
+[dir='rtl'] .wm-stat { padding-inline: 8px 10px; }
+[dir='rtl'] .wm-chip { padding-inline: 8px 14px; }
+[dir='rtl'] .wm-chipnew { right: auto; left: 4px; }
+[dir='rtl'] .wm-badge, [dir='rtl'] .wm-facts span, [dir='rtl'] .wm-warns span { padding-inline: 8px 10px; }

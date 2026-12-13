@@ -5,6 +5,7 @@ import { clamp, dist, intIn, Rng, rndIn } from './util';
 import type { ActiveEvent, AirportSave, EventKind, Train, DayReport, Floater, Gate, Party, Pax, Plane, Pool, PoolKind, SfxName, Srv, Vehicle } from './types';
 import { gqSlot, hallSlot, stepPlanes } from './planes';
 import { runArrival, runGates } from './flights';
+import { t } from '../i18n';
 
 export interface Hooks {
   earn(n: number, st: Station): void;
@@ -18,16 +19,31 @@ export const noHooks: Hooks = { earn() {}, served() {}, toast() {}, sfx() {}, da
 
 export const PCOLS = ['#E07A5F', '#3D405B', '#81B29A', '#E9A23B', '#6A4C93', '#1982C4', '#7BA428', '#D1495B', '#4D908E'];
 const VT = {
-  car: { w: 24, h: 44, min: 1, max: 3, cols: ['#c8472f', '#3d405b', '#2f6f8f', '#6b8e5a', '#8c8c8c', '#a0522d'], label: 'A car' },
-  taxi: { w: 24, h: 44, min: 1, max: 2, cols: ['#f2c230'], label: 'A taxi' },
-  van: { w: 28, h: 60, min: 3, max: 6, cols: ['#f4f4f0'], label: 'A minibus' },
-  bus: { w: 32, h: 96, min: 7, max: 12, cols: ['#1F7A8C'], label: 'An airport bus' },
+  car: { w: 24, h: 44, min: 1, max: 3, cols: ['#c8472f', '#3d405b', '#2f6f8f', '#6b8e5a', '#8c8c8c', '#a0522d'] },
+  taxi: { w: 24, h: 44, min: 1, max: 2, cols: ['#f2c230'] },
+  van: { w: 28, h: 60, min: 3, max: 6, cols: ['#f4f4f0'] },
+  bus: { w: 32, h: 96, min: 7, max: 12, cols: ['#1F7A8C'] },
 };
-const EVENT_TEXT: Record<EventKind, [string, number]> = {
-  storm: ['Storm warning: the runway is closed for a while', 25],
-  rush: ['Rush hour: lots of passengers are arriving', 30],
-  strike: ['Staff break: one desk or lane is closed for a while', 25],
-};
+/** One literal key per vehicle and number so each language can word them properly. */
+function dropOff(type: keyof typeof VT, n: number): string {
+  if (n === 1) {
+    switch (type) {
+      case 'car': return t('A car dropped off 1 passenger');
+      case 'taxi': return t('A taxi dropped off 1 passenger');
+      case 'van': return t('A minibus dropped off 1 passenger');
+      default: return t('An airport bus dropped off 1 passenger');
+    }
+  }
+  switch (type) {
+    case 'car': return t('A car dropped off {n} passengers', { n });
+    case 'taxi': return t('A taxi dropped off {n} passengers', { n });
+    case 'van': return t('A minibus dropped off {n} passengers', { n });
+    default: return t('An airport bus dropped off {n} passengers', { n });
+  }
+}
+const EVENT_DUR: Record<EventKind, number> = { storm: 25, rush: 30, strike: 25 };
+const eventText = (kind: EventKind) => kind === 'storm' ? t('Storm warning: the runway is closed for a while')
+  : kind === 'rush' ? t('Rush hour: lots of passengers are arriving') : t('Staff break: one desk or lane is closed for a while');
 
 /** Snake queue slot: rows of `len` people that alternate direction, starting at head `h`. */
 export const serp = (h: Pt, len: number, sp: number, rsp: number, max: number) => (i: number, p?: Pax): Pt => {
@@ -116,7 +132,7 @@ export class World {
     const ap = this.ap, lvl = this.level;
     this.hooks.track('pax'); if (this.storm) this.hooks.track('stormPax'); if (this.event?.kind === 'rush') this.hooks.track('rushPax');
     ap.pax++; ap.today.pax++; ap.today.wait += age; ap.sat = clamp(ap.sat + (100 * fareQ - ap.sat) * .04, 0, 100); this.hooks.served();
-    if (this.level > lvl) { this.hooks.toast(`${this.def.name} reached terminal level ${this.level}! New builds unlocked.`); this.hooks.sfx('levelup'); }
+    if (this.level > lvl) { this.hooks.toast(t('{name} reached terminal level {level}! New builds unlocked.', { name: t(this.def.name), level: this.level })); this.hooks.sfx('levelup'); }
   }
   private enqueue(p: Pax, pl: Pool) { pl.q.push(p); p.pool = pl; p.qt = 0; p.st = 'q'; }
   private missed(p: Pax) { this.hooks.track('missed'); const ap = this.ap; ap.today.missed++; ap.sat = clamp(ap.sat - ap.sat * .08, 0, 100); this.floater(p.x, p.y - 10, '!', '#C8472F'); }
@@ -210,7 +226,7 @@ export class World {
     for (const tr of this.trains) {
       if (tr.state === 'in') {
         tr.x -= Math.min(340, Math.max(45, (tr.x - stop) * 1.1)) * dt;
-        if (tr.x <= stop + 1) { tr.x = stop; tr.state = 'unload'; tr.k = tr.n; tr.tu = .6; this.say(`A train arrived with ${tr.n} passengers`); this.hooks.sfx('horn'); }
+        if (tr.x <= stop + 1) { tr.x = stop; tr.state = 'unload'; tr.k = tr.n; tr.tu = .6; this.say(t('A train arrived with {n} passengers', { n: tr.n })); this.hooks.sfx('horn'); }
       } else if (tr.state === 'unload') {
         tr.tu -= dt;
         if (tr.k > 0 && tr.tu <= 0) {
@@ -237,7 +253,7 @@ export class World {
     for (const v of this.vehicles) {
       if (v.state === 'in') {
         v.y += 150 * dt; v.x = lay.road.thru + dx * clamp((v.y - (v.bay.y - 170)) / 100, 0, 1);
-        if (v.y >= v.bay.y) { v.y = v.bay.y; v.x = lay.road.curb; v.state = 'unload'; v.k = v.n; v.tu = .4; this.say(`${VT[v.type].label} dropped off ${v.n} passenger${v.n > 1 ? 's' : ''}`); }
+        if (v.y >= v.bay.y) { v.y = v.bay.y; v.x = lay.road.curb; v.state = 'unload'; v.k = v.n; v.tu = .4; this.say(dropOff(v.type, v.n)); }
       } else if (v.state === 'unload') {
         v.tu -= dt;
         if (v.k > 0 && v.tu <= 0) {
@@ -257,10 +273,10 @@ export class World {
 
   /* ----- random events ----- */
   private stepEvents(dt: number) {
-    if (this.event) { this.event.t -= dt; if (this.event.t <= 0) { if (this.event.kind === 'storm') this.say('The storm has passed: flights resume'); this.event = null; } return; }
+    if (this.event) { this.event.t -= dt; if (this.event.t <= 0) { if (this.event.kind === 'storm') this.say(t('The storm has passed: flights resume')); this.event = null; } return; }
     for (const kind of ['storm', 'rush', 'strike'] as EventKind[]) {
       if (this.rng() >= this.def.events[kind] / DAY_LEN * dt) continue;
-      const [msg, dur] = EVENT_TEXT[kind]; this.event = { kind, t: dur, dur };
+      const msg = eventText(kind), dur = EVENT_DUR[kind]; this.event = { kind, t: dur, dur };
       if (kind === 'strike') {
         const all = [...this.chk.srv, ...this.sec.srv];
         all[intIn(this.rng, 0, all.length - 1)].down = dur;
@@ -278,7 +294,7 @@ export class World {
         if (p.dead) { s.inb = null; continue; }
         if (dist(p, s.spot) < 4) {
           s.inb = null; s.cur = p; p.st = 'svc';
-          if (this.rng() < (pl.inst?.() ?? 0)) { s.dur = s.t = .05; this.floater(s.spot.x, s.spot.y - 14, 'zip', '#2e8b57'); } else s.dur = s.t = pl.svc(s) * rndIn(this.rng, .85, 1.15);
+          if (this.rng() < (pl.inst?.() ?? 0)) { s.dur = s.t = .05; this.floater(s.spot.x, s.spot.y - 14, t('zip'), '#2e8b57'); } else s.dur = s.t = pl.svc(s) * rndIn(this.rng, .85, 1.15);
         }
       } else if (pl.q.length && s.down <= 0) {
         const p = pl.q[0];

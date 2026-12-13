@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { PCOLS } from '../sim/world';
 import { artSpec, getArt } from './art';
+import { getLang, t } from '../i18n';
+import { textDir } from './paint';
 
 type Ctx = CanvasRenderingContext2D;
 export const SS = 2; // sprites are rendered at 2x for sharpness when zoomed in; images are scaled by 1/SS
@@ -58,7 +60,7 @@ export function ensurePeopleAtlas(scene: Phaser.Scene) {
 /* ----- vehicles: facing down (+y), so the front is at the bottom ----- */
 export function vehicleTex(s: Phaser.Scene, type: 'car' | 'taxi' | 'van' | 'bus', col: string) {
   const dims = { car: [24, 44], taxi: [24, 44], van: [28, 60], bus: [32, 96] }[type], w = dims[0], h = dims[1];
-  return makeTex(s, `v_${type}_${col}`, w + 8, h + 8, c => {
+  return makeTex(s, type === 'bus' ? `v_${type}_${col}_${getLang()}` : `v_${type}_${col}`, w + 8, h + 8, c => {
     c.translate(4, 4);
     c.fillStyle = 'rgba(0,0,0,.2)'; rr(c, 3, 3, w, h, 7); c.fill();
     const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, shade(col, .2)); g.addColorStop(.5, col); g.addColorStop(1, shade(col, -.2));
@@ -70,7 +72,7 @@ export function vehicleTex(s: Phaser.Scene, type: 'car' | 'taxi' | 'van' | 'bus'
       const n = type === 'bus' ? 8 : 3; c.fillStyle = 'rgba(31,44,54,.75)';
       for (let i = 0; i < n; i++) { const y = 14 + i * ((h - 40) / n); c.fillRect(0.5, y, 2.5, (h - 40) / n - 3); c.fillRect(w - 3, y, 2.5, (h - 40) / n - 3); }
       c.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < (type === 'bus' ? 3 : 1); i++) rr(c, w / 2 - 6, 18 + i * 24, 12, 8, 2), c.fill();
-      if (type === 'bus') { c.save(); c.translate(w / 2, h / 2); c.rotate(Math.PI / 2); c.fillStyle = '#fff'; c.font = '800 8px system-ui'; c.textAlign = 'center'; c.fillText('AIRPORT', 0, 3); c.restore(); }
+      if (type === 'bus') { c.save(); c.translate(w / 2, h / 2); c.rotate(Math.PI / 2); c.fillStyle = '#fff'; c.font = '800 8px "Noto Sans Hebrew", system-ui'; c.textAlign = 'center'; c.direction = textDir(); c.fillText(t('AIRPORT'), 0, 3); c.restore(); }
     } else {
       c.fillStyle = shade(col, .25); rr(c, 4, 15, w - 8, h - 30, 6); c.fill();
       c.fillStyle = '#1f2c36'; rr(c, 4, h - 15, w - 8, 9, 3); c.fill(); rr(c, 4.5, 6, w - 9, 6, 2); c.fill();

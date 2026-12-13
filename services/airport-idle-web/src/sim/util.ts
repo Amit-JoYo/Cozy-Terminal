@@ -1,9 +1,10 @@
+import { t } from '../i18n';
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 export const fmtShort = (n: number) => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : fmt(n);
-export const mmss = (s: number) => `${Math.floor(s / 60)}m ${String(Math.round(s % 60)).padStart(2, '0')}s`;
+export const mmss = (s: number) => t('{m}m {s}s', { m: Math.floor(s / 60), s: String(Math.round(s % 60)).padStart(2, '0') });
 
 /** Small seedable-free random helpers; the sim takes an rng so tests can be deterministic. */
 export type Rng = () => number;

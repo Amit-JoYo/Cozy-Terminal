@@ -6,21 +6,25 @@ import { clamp, fmtShort } from '../sim/util';
 import { P, bridgeEnd, rotPt } from '../sim/planes';
 import { PLANE_SCALE } from '../sim/stats';
 import { SS, trainTex, bridgeCabTex, deskTex, gseTex, kioskTex, laneTex, ensurePeopleAtlas, glowTex, PEOPLE_TEX, personFrame, shopTex, vehicleTex } from './sprites';
+import { getLang, isRtl, t } from '../i18n';
 
 export interface Hot { x: number; y: number; w: number; h: number; tab: string }
 const C = (h: string) => parseInt(h.slice(1), 16);
 const PRICE_TAB: Record<string, string> = { desk: 'Check-in', kiosk: 'Check-in', lane: 'Security', priority: 'Security', gate: 'Gates', transfer: 'Arrivals', van: 'Arrivals', bus: 'Arrivals', train: 'Arrivals' };
+const HEBREW = /[\u0590-\u05FF]/;
+/** Hebrew text is isolated as a right-to-left run, so numbers, Latin names and punctuation line up properly inside the (left-to-right) Phaser canvas. */
+const bidi = (s: string) => isRtl() && HEBREW.test(s) ? '\u2067' + s + '\u2069' : s;
 
 interface LabelOpts { size?: number; color?: string; scale?: number; alpha?: number; origin?: number; wrap?: number }
-/** Pool of Phaser Text objects. Phaser re-rasterises text on every style call, so a label is only touched when something about it changed. */
+/** Pool of Phaser Text objects. Phaser re-rasterises text on every style call, so a label is only touched when something about it changed (the language counts as a change). */
 class Labels {
   private map = new Map<string, { t: Phaser.GameObjects.Text; sig: string }>(); private used = new Set<string>();
   constructor(private scene: Phaser.Scene) {}
   put(key: string, text: string, x: number, y: number, o: LabelOpts = {}) {
     let e = this.map.get(key);
     if (!e) { e = { t: this.scene.add.text(0, 0, text, { fontFamily: '"Noto Sans Hebrew", system-ui, "Segoe UI", sans-serif', fontStyle: '800', fontSize: '12px', color: '#26323b', resolution: 2 }).setDepth(6), sig: '' }; this.map.set(key, e); }
-    const t = e.t, size = o.size ?? 12, color = o.color ?? '#26323b', wrap = o.wrap ?? 0, sig = `${text}|${Math.round(size * 4)}|${color}|${wrap}`;
-    if (sig !== e.sig) { e.sig = sig; t.setText(text).setFontSize(size).setColor(color).setWordWrapWidth(wrap); }
+    const t = e.t, size = o.size ?? 12, color = o.color ?? '#26323b', wrap = o.wrap ?? 0, sig = `${getLang()}|${text}|${Math.round(size * 4)}|${color}|${wrap}`;
+    if (sig !== e.sig) { e.sig = sig; t.setText(bidi(text)).setFontSize(size).setColor(color).setWordWrapWidth(wrap).setAlign(isRtl() ? 'right' : 'left'); }
     t.setScale(o.scale ?? 1).setAlpha(o.alpha ?? 1).setOrigin(o.origin ?? .5).setPosition(x, y);
     if (!t.visible) t.setVisible(true);
     this.used.add(key); return t;
@@ -63,7 +67,7 @@ export class Renderer {
     g.lineStyle(3, 0x2e8b57, 1); g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(f, 0, 1), false); g.strokePath();
   }
   private staff(_g: Phaser.GameObjects.Graphics, x: number, y: number, rot = 0) { this.sp.put('staff' + Math.round(x) + '_' + Math.round(y), PEOPLE_TEX, x, y, { rot, depth: 1.4, frame: personFrame('#F2A541', Math.round(x) % 3, Math.round(y) % 3, 2, 0) }); }
-  private price(id: string) { const s = this.store.upgradeState(id); return s.locked ? `Lv ${s.u.unlock}` : fmtShort(s.cost) + ' coins'; }
+  private price(id: string) { const s = this.store.upgradeState(id); return s.locked ? t('Lv {n}', { n: s.u.unlock ?? '' }) : t('{n} coins', { n: fmtShort(s.cost) }); }
   private ghost(key: string, x: number, y: number, w: number, h: number, label: string, sub: string, id: string, k: number) {
     const g = this.gSt; this.fillRR(g, x, y, w, h, 6, '#fbf6ec', .55);
     g.lineStyle(1.6, 0xa8966b, 1);
@@ -128,7 +132,7 @@ export class Renderer {
   private trainsDraw(k: number) {
     const { world: w } = this.store, l = w.lay;
     for (const [i, tr] of w.trains.entries()) this.sp.put('train' + i, trainTex(this.scene), tr.x, l.rail.y, { depth: 3.6 });
-    if (!w.st.arr.train.on && !w.def.noArr?.includes('train')) this.ghost('gtrain', l.rail.stopX - 205, l.rail.y + 24, 410, 26, 'Train Station', this.price('train'), 'train', k);
+    if (!w.st.arr.train.on && !w.def.noArr?.includes('train')) this.ghost('gtrain', l.rail.stopX - 205, l.rail.y + 24, 410, 26, t('Train Station'), this.price('train'), 'train', k);
   }
 
   /** Speech bubble with a pulsing ring that points at the thing the current hint is about. */
@@ -150,41 +154,41 @@ export class Renderer {
     this.hot.unshift({ x: bx, y: by, w, h: hh, tab: '__hint' });
   }
 
-  private stations(t: number, k: number) {
+  private stations(tm: number, k: number) {
     const { world: w } = this.store, l = w.lay, g = this.gSt;
     l.deskY.forEach((y, i) => {
       const s = w.chk.srv[i];
-      if (!s) { if (i === w.chk.srv.length) this.ghost('gd', l.chkX - 8, y - 18, 56, 36, '+ Desk', this.price('desk'), 'desk', k); return; }
+      if (!s) { if (i === w.chk.srv.length) this.ghost('gd', l.chkX - 8, y - 18, 56, 36, t('+ Desk'), this.price('desk'), 'desk', k); return; }
       this.sp.put('d' + i, deskTex(this.scene), l.chkX - 8, y - 19, { origin: 0, depth: 1.2, tint: s.down > 0 ? 0x8a949a : undefined });
       this.staff(g, l.chkX + 14, y, -Math.PI / 2);
-      if (s.cur) { this.ring(g, l.chkX + 14, y, 10, 1 - s.t / s.dur); this.fillRR(g, l.chkX + 23, y - 22 - ((t * 25) % 20), 10, 10, 2, '#7a5a3a'); }
-      if (s.down > 0) this.labels.put('dk' + i, 'break', l.chkX + 30, y, { size: 10, color: '#8a4b00' });
+      if (s.cur) { this.ring(g, l.chkX + 14, y, 10, 1 - s.t / s.dur); this.fillRR(g, l.chkX + 23, y - 22 - ((tm * 25) % 20), 10, 10, 2, '#7a5a3a'); }
+      if (s.down > 0) this.labels.put('dk' + i, t('break'), l.chkX + 30, y, { size: 10, color: '#8a4b00' });
     });
     l.kioskX.forEach((x, i) => {
       const kp = w.kiosks[i];
-      if (!kp) { if (i === w.kiosks.length && w.level >= 2) this.ghost('gk' + i, x - 24, l.kioskY - 18, 48, 36, '+ Kiosk', this.price('kiosk'), 'kiosk', k); return; }
+      if (!kp) { if (i === w.kiosks.length && w.level >= 2) this.ghost('gk' + i, x - 24, l.kioskY - 18, 48, 36, t('+ Kiosk'), this.price('kiosk'), 'kiosk', k); return; }
       const s = kp.srv[0]; this.sp.put('k' + i, kioskTex(this.scene, !!s.cur), x - 12, l.kioskY - 17, { origin: 0, depth: 1.2 });
       if (s.cur) this.ring(g, x, l.kioskY - 2, 14, 1 - s.t / s.dur);
     });
     const lane = (key: string, x: number, y: number, s: { cur: unknown; t: number; dur: number; down: number }, gold: boolean) => {
       this.sp.put(key, laneTex(this.scene, gold), x - 4, y - 22, { origin: 0, depth: 1.2 });
       g.fillStyle(0x6fa9ba, 1);
-      for (let q = 0; q < 4; q++) g.fillRect(x + 8 + ((q * 24 + (s.cur ? t * 30 : 0)) % 92), y - 8, 12, 8);
-      this.dot(g, x + 49, y + 6, 3.5, s.down > 0 ? '#8a949a' : s.cur ? (Math.floor(t * 4) % 2 ? '#F2A541' : '#fff2cc') : '#2E8B57');
+      for (let q = 0; q < 4; q++) g.fillRect(x + 8 + ((q * 24 + (s.cur ? tm * 30 : 0)) % 92), y - 8, 12, 8);
+      this.dot(g, x + 49, y + 6, 3.5, s.down > 0 ? '#8a949a' : s.cur ? (Math.floor(tm * 4) % 2 ? '#F2A541' : '#fff2cc') : '#2E8B57');
       this.staff(g, x + 80, y + 32); if (s.cur) this.ring(g, x + 80, y + 32, 10, 1 - s.t / s.dur);
     };
     l.laneY.forEach((y, i) => {
       const s = w.sec.srv[i];
-      if (!s) { if (i === w.sec.srv.length) this.ghost('gl' + i, l.laneX - 4, y - 20, 112, 48, `Lane ${i + 1}`, this.price('lane'), 'lane', k); return; }
+      if (!s) { if (i === w.sec.srv.length) this.ghost('gl' + i, l.laneX - 4, y - 20, 112, 48, t('Lane {n}', { n: i + 1 }), this.price('lane'), 'lane', k); return; }
       lane('l' + i, l.laneX, y, s, false);
     });
-    if (w.pri) { lane('lp', l.laneX, l.priY, w.pri.srv[0], true); this.labels.put('pri', 'PRIORITY', l.laneX + 52, l.priY - 22, { size: 10, color: '#8a6b1f' }); }
-    else this.ghost('gp', l.laneX - 4, l.priY - 20, 112, 48, 'Priority Lane', this.price('priority'), 'priority', k);
+    if (w.pri) { lane('lp', l.laneX, l.priY, w.pri.srv[0], true); this.labels.put('pri', t('PRIORITY'), l.laneX + 52, l.priY - 22, { size: 10, color: '#8a6b1f' }); }
+    else this.ghost('gp', l.laneX - 4, l.priY - 20, 112, 48, t('Priority Lane'), this.price('priority'), 'priority', k);
     for (const sl of l.shops) {
       const d = sl.def, by = sl.top ? 336 : 1100, x = sl.x - 40, sp = w.shops.find(z => z.def === d);
-      if (!sp) { this.ghost('gs' + d.id, x, by, 80, 64, d.name, this.price(d.id), d.id, k); continue; }
+      if (!sp) { this.ghost('gs' + d.id, x, by, 80, 64, t(d.name), this.price(d.id), d.id, k); continue; }
       this.sp.put('s' + d.id, shopTex(this.scene, d.id, d.col, sl.top), x - 3, by - 3, { origin: 0, depth: 1.2 });
-      this.labels.put('sn' + d.id, d.name.toUpperCase(), sl.x, sl.top ? by + 22 : by + 46, { size: 9, color: d.col });
+      this.labels.put('sn' + d.id, t(d.name).toUpperCase(), sl.x, sl.top ? by + 22 : by + 46, { size: 9, color: d.col });
       this.staff(g, sl.x + 22, sl.top ? by + 36 : by + 28, sl.top ? Math.PI : 0);
       const sv = sp.srv[0]; if (sv.cur) { g.fillStyle(0x2e8b57, 1); g.fillRect(x + 6, sl.top ? by + 68 : by - 8, 68 * (1 - sv.t / sv.dur), 3); }
     }
@@ -205,21 +209,22 @@ export class Renderer {
   }
   private gates(k: number) {
     const { world: w } = this.store, l = w.lay;
-    const stateTxt = (g: Gate) => g.state === 'boarding' ? `boarding ${g.seated}/${g.cap}` : g.state === 'away' ? (w.storm ? 'storm hold' : `next flight ${Math.max(0, Math.ceil(g.t))}s`)
-      : g.state === 'arriving' ? 'aircraft taxiing in' : g.state === 'closing' ? 'doors closing' : g.state === 'deplane' ? 'deplaning' : 'pushback';
+    const stateTxt = (g: Gate) => g.state === 'boarding' ? t('boarding {seated}/{cap}', { seated: g.seated, cap: g.cap }) : g.state === 'away' ? (w.storm ? t('storm hold') : t('next flight {n}s', { n: Math.max(0, Math.ceil(g.t)) }))
+      : g.state === 'arriving' ? t('aircraft taxiing in') : g.state === 'closing' ? t('doors closing') : g.state === 'deplane' ? t('deplaning') : t('pushback');
     l.stands.filter(s => !s.transfer).forEach((s, i) => {
       const g = w.gates[i];
       if (!g) {
         const y0 = s.top ? 440 : 840, h0 = P(l, s, -122, -88), h1 = P(l, s, 70, -8);
         this.gSt.fillStyle(0x504632, .16); this.gSt.fillRect(Math.min(h0.x, h1.x), Math.min(h0.y, h1.y), Math.abs(h1.x - h0.x), Math.abs(h1.y - h0.y));
-        this.ghost('gg' + i, s.gx - 100, y0 + 60, 200, 100, 'Gate ' + s.name + (i === w.gates.length ? '' : ' (locked)'), i === w.gates.length ? this.price('gate') : 'open earlier gates first', 'gate', k);
+        const locked = i !== w.gates.length;
+        this.ghost('gg' + i, s.gx - 100, y0 + 60, 200, 100, locked ? t('Gate {name} (locked)', { name: s.name }) : t('Gate {name}', { name: s.name }), locked ? t('open earlier gates first') : this.price('gate'), 'gate', k);
         return;
       }
       this.stand(g, g.state === 'boarding');
       const lp = P(l, g, -50, -102); this.pill('gp' + i, lp.x, lp.y, this.mid ? g.name : `${g.name} · ${stateTxt(g)}`, g.i === this.store.cabSel ? '#1F7A8C' : '#263544', k);
     });
     const ts = l.stands.find(s => s.transfer)!, a = w.arrival;
-    if (!a) { this.ghost('gtr', ts.gx - 100, ts.top ? 500 : 900, 200, 100, 'A1 · Transfer Hub', this.price('transfer'), 'transfer', k); return; }
+    if (!a) { this.ghost('gtr', ts.gx - 100, ts.top ? 500 : 900, 200, 100, t('A1 · Transfer Hub'), this.price('transfer'), 'transfer', k); return; }
     this.stand(a, a.state === 'deplane');
     const lp = P(l, a, -50, -102); this.pill('gpa', lp.x, lp.y, this.mid ? 'A1' : `A1 · ${stateTxt(a)}`, '#6a4c93', k);
   }

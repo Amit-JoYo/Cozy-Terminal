@@ -7,6 +7,7 @@ import { Renderer } from './render';
 import { standC } from '../sim/planes';
 import { PLANE_SCALE, PlaneKind } from '../sim/stats';
 import { daylight } from './daylight';
+import { getLang, t } from '../i18n';
 
 import type { ViewName } from '../state/hints';
 export type { ViewName };
@@ -17,7 +18,7 @@ export class GameScene extends Phaser.Scene {
   private store!: GameStore; private dyn!: Renderer; private worldRef: unknown = null;
   private planes = new Map<object, { img: Phaser.GameObjects.Image; sh: Phaser.GameObjects.Image }>();
   private cx = 0; private cy = 0; private drag = { moved: 0, active: false }; private lastPinch = 0;
-  private keys!: Record<string, Phaser.Input.Keyboard.Key>; private texN = 0;
+  private keys!: Record<string, Phaser.Input.Keyboard.Key>; private texN = 0; private paintedLang = getLang();
 
   /** Backing-store scale: the canvas is dpr times larger than its CSS size, so camera zoom and pixel sizes are in device pixels. */
   dpr = 1; private lowT = 0; private shade!: Phaser.GameObjects.Rectangle; private tiles: Phaser.GameObjects.Image[] = []; private tileKeys: string[] = []; night = 0;
@@ -46,19 +47,24 @@ export class GameScene extends Phaser.Scene {
 
   /** Called when the active airport changes: new background, new plane sprites, camera reset. */
   private rebuild() {
+    for (const o of this.planes.values()) { o.img.destroy(); o.sh.destroy(); } this.planes.clear();
+    this.paintTiles();
+    if (!this.textures.exists('plane-shadow')) this.textures.addCanvas('plane-shadow', planeShadowTexture());
+    this.worldRef = this.store.world; this.goView('terminal');
+  }
+  /** Paints the static background (signs included, so it is in the current language) and swaps it in as tiles. The camera is left alone. */
+  private paintTiles() {
     const w = this.store.world, n = ++this.texN;
     for (const t of this.tiles) t.destroy(); for (const k of this.tileKeys) this.textures.remove(k); this.tiles = []; this.tileKeys = [];
-    for (const o of this.planes.values()) { o.img.destroy(); o.sh.destroy(); } this.planes.clear();
     const canvas = paintBackground(w.def, w.lay);
-    this.mini = miniMap(canvas);
+    this.mini = miniMap(canvas); this.paintedLang = getLang();
     // the background is cut into tiles so it also fits GPUs with small texture limits and never needs one giant texture
     const TILE = 2048;
     for (let x = 0; x < canvas.width; x += TILE) {
       const tw = Math.min(TILE, canvas.width - x), tile = document.createElement('canvas'); tile.width = tw; tile.height = canvas.height;
       tile.getContext('2d')!.drawImage(canvas, x, 0, tw, canvas.height, 0, 0, tw, canvas.height);
       const key = `bg${n}_${x}`; this.textures.addCanvas(key, tile); this.tileKeys.push(key); this.tiles.push(this.add.image(x, 0, key).setOrigin(0, 0).setDepth(0));
-    }    if (!this.textures.exists('plane-shadow')) this.textures.addCanvas('plane-shadow', planeShadowTexture());
-    this.worldRef = w; this.goView('terminal');
+    }
   }
   private planeKey(col: string, kind: PlaneKind) { const k = 'plane' + col + kind; if (!this.textures.exists(k)) this.textures.addCanvas(k, planeTexture(col, kind)); return k; }
 
@@ -106,12 +112,13 @@ export class GameScene extends Phaser.Scene {
     if (h) { this.store.requestBuild(h.tab); return; }
     let best = -1, bd = 170;
     this.store.world.gates.forEach((g, i) => { const c = standC(this.lay, g), d = Math.hypot(wp.x - c.x, (wp.y - c.y) * .7); if (d < bd) { bd = d; best = i; } });
-    if (best >= 0) { this.store.selectGate(best); this.store.toast(`Boarding view: gate ${this.store.world.gates[best].name}`); }
+    if (best >= 0) { this.store.selectGate(best); this.store.toast(t('Boarding view: gate {name}', { name: this.store.world.gates[best].name })); }
   }
 
   update(time: number, delta: number) {
     this.store.tick();
     if (this.worldRef !== this.store.world) this.rebuild();
+    else if (this.paintedLang !== getLang()) this.paintTiles(); // signs are painted into the background, so a language change repaints it
     if (this.store.viewRequest) { this.goView(this.store.viewRequest); this.store.viewRequest = null; }
     const c = this.cameras.main, kk = this.keys, sp = 700 * this.dpr * delta / 1000 / c.zoom;
     if (kk.D.isDown || kk.RIGHT.isDown) this.cx += sp; if (kk.A.isDown || kk.LEFT.isDown) this.cx -= sp;
@@ -129,7 +136,7 @@ export class GameScene extends Phaser.Scene {
   private watchFps(delta: number) {
     if (this.dpr <= 1 || document.visibilityState !== 'visible' || delta > 250) return; // long gaps mean the tab slept, not that the game is slow
     this.lowT = delta > 38 ? this.lowT + delta : Math.max(0, this.lowT - delta * 2);
-    if (this.lowT > 8000) { this.lowT = 0; this.store.setSettings({ hiDpi: false }); this.store.toast('Switched to standard graphics to keep the game smooth. You can change this in Settings.'); }
+    if (this.lowT > 8000) { this.lowT = 0; this.store.setSettings({ hiDpi: false }); this.store.toast(t('Switched to standard graphics to keep the game smooth. You can change this in Settings.')); }
   }
   private syncPlanes() {
     const live = new Set<object>(this.store.world.planes);
