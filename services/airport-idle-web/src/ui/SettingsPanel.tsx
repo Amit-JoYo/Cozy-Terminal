@@ -21,6 +21,7 @@ export function SettingsPanel() {
       <label className="field"><span>Sound effects: {Math.round(s.sfx * 100)}%</span>
         <Slider min={0} max={1} step={.05} value={s.sfx} onChange={(_, d) => { store.audio.start(); store.setSettings({ sfx: d.value }); }} /></label>
       <Switch label="Reduced motion (no bobbing or floating numbers)" checked={s.reduced} onChange={(_, d) => store.setSettings({ reduced: d.checked })} />
+      <Switch label="Sharp graphics on high-resolution screens (uses more battery)" checked={s.hiDpi} onChange={(_, d) => store.setSettings({ hiDpi: d.checked })} />
       <Switch label={`Offline earnings (up to ${OFFLINE_CAP_HOURS} hours)`} checked={s.offline} onChange={(_, d) => store.setSettings({ offline: d.checked })} />
       <h5>Save</h5>
       <div className="row wrap">

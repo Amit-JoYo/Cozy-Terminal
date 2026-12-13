@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PCOLS } from '../sim/world';
 
 type Ctx = CanvasRenderingContext2D;
 export const SS = 2; // sprites are rendered at 2x for sharpness when zoomed in; images are scaled by 1/SS
@@ -20,23 +21,34 @@ export function shade(hex: string, k: number) { // k < 0 darker, k > 0 lighter
 
 /* ----- people: top-down, facing up, three walk frames ----- */
 export const SKINS = ['#f1c9a4', '#d9a67a', '#8d5a3c'], HAIRS = ['#3b2a20', '#c99a4b', '#222222'];
-export function personTex(s: Phaser.Scene, shirt: string, skin: number, hair: number, bag: number, frame: number) {
-  return makeTex(s, `p${shirt}${skin}${hair}${bag}${frame}`, 28, 28, c => {
-    c.translate(14, 14); const f = frame === 1 ? 2 : frame === 2 ? -2 : 0;
-    c.fillStyle = 'rgba(0,0,0,.2)'; ell(c, 1.5, 2, 9, 7); c.fill();
-    c.fillStyle = '#34343f'; ell(c, -3, -9 + f, 2.2, 3.2); c.fill(); ell(c, 3, -9 - f, 2.2, 3.2); c.fill();
-    if (bag === 1) { c.fillStyle = '#5b6770'; rr(c, 8, -1 - f, 6, 10, 2); c.fill(); c.strokeStyle = '#2f3840'; c.lineWidth = 1; c.beginPath(); c.moveTo(11, -1 - f); c.lineTo(11, -4 - f); c.stroke(); }
-    if (bag === 0) { c.fillStyle = shade(shirt, -.35); rr(c, -5.5, 1, 11, 7, 3); c.fill(); }
-    c.fillStyle = shade(shirt, -.2); ell(c, -8.6, -1 + f, 2.6, 4.2); c.fill(); ell(c, 8.6, -1 - f, 2.6, 4.2); c.fill();
-    c.fillStyle = SKINS[skin]; c.beginPath(); c.arc(-8.6, -4.5 + f, 1.7, 0, 7); c.arc(8.6, -4.5 - f, 1.7, 0, 7); c.fill();
-    const g = c.createLinearGradient(-8, 0, 8, 0); g.addColorStop(0, shade(shirt, .18)); g.addColorStop(1, shade(shirt, -.12));
-    c.fillStyle = g; rr(c, -8, -5.5, 16, 10, 5); c.fill();
-    c.fillStyle = SKINS[skin]; c.beginPath(); c.arc(0, -1, 5.2, 0, 7); c.fill();
-    c.fillStyle = HAIRS[hair]; ell(c, 0, 0.9, 4.9, 4.4); c.fill();
-    c.fillStyle = SKINS[skin]; c.beginPath(); c.arc(0, -5.6, 1.1, 0, 7); c.fill();
-  });
+const SHIRTS = [...PCOLS, '#F2A541'], CELL = 28 * SS, COLS = 28;
+export const PEOPLE_TEX = 'people';
+export const personFrame = (shirt: string, skin: number, hair: number, bag: number, frame: number) => `${shirt}|${skin}|${hair}|${bag}|${frame}`;
+function drawPerson(c: Ctx, shirt: string, skin: number, hair: number, bag: number, frame: number) {
+  c.translate(14, 14); const f = frame === 1 ? 2 : frame === 2 ? -2 : 0;
+  c.fillStyle = 'rgba(0,0,0,.2)'; ell(c, 1.5, 2, 9, 7); c.fill();
+  c.fillStyle = '#34343f'; ell(c, -3, -9 + f, 2.2, 3.2); c.fill(); ell(c, 3, -9 - f, 2.2, 3.2); c.fill();
+  if (bag === 1) { c.fillStyle = '#5b6770'; rr(c, 8, -1 - f, 6, 10, 2); c.fill(); c.strokeStyle = '#2f3840'; c.lineWidth = 1; c.beginPath(); c.moveTo(11, -1 - f); c.lineTo(11, -4 - f); c.stroke(); }
+  if (bag === 0) { c.fillStyle = shade(shirt, -.35); rr(c, -5.5, 1, 11, 7, 3); c.fill(); }
+  c.fillStyle = shade(shirt, -.2); ell(c, -8.6, -1 + f, 2.6, 4.2); c.fill(); ell(c, 8.6, -1 - f, 2.6, 4.2); c.fill();
+  c.fillStyle = SKINS[skin]; c.beginPath(); c.arc(-8.6, -4.5 + f, 1.7, 0, 7); c.arc(8.6, -4.5 - f, 1.7, 0, 7); c.fill();
+  const g = c.createLinearGradient(-8, 0, 8, 0); g.addColorStop(0, shade(shirt, .18)); g.addColorStop(1, shade(shirt, -.12));
+  c.fillStyle = g; rr(c, -8, -5.5, 16, 10, 5); c.fill();
+  c.fillStyle = SKINS[skin]; c.beginPath(); c.arc(0, -1, 5.2, 0, 7); c.fill();
+  c.fillStyle = HAIRS[hair]; ell(c, 0, 0.9, 4.9, 4.4); c.fill();
+  c.fillStyle = SKINS[skin]; c.beginPath(); c.arc(0, -5.6, 1.1, 0, 7); c.fill();
 }
-
+/** Every passenger look (shirt, skin, hair, bag, walk frame) lives in ONE texture, so the GPU draws all people in a single batch. */
+export function ensurePeopleAtlas(scene: Phaser.Scene) {
+  if (scene.textures.exists(PEOPLE_TEX)) return;
+  const n = SHIRTS.length * 81, rows = Math.ceil(n / COLS), cv = document.createElement('canvas'); cv.width = COLS * CELL; cv.height = rows * CELL;
+  const c = cv.getContext('2d')!, names: [string, number, number][] = []; let i = 0;
+  for (const shirt of SHIRTS) for (let skin = 0; skin < 3; skin++) for (let hair = 0; hair < 3; hair++) for (let bag = 0; bag < 3; bag++) for (let fr = 0; fr < 3; fr++, i++) {
+    const x = (i % COLS) * CELL, y = Math.floor(i / COLS) * CELL;
+    c.save(); c.translate(x, y); c.scale(SS, SS); drawPerson(c, shirt, skin, hair, bag, fr); c.restore(); names.push([personFrame(shirt, skin, hair, bag, fr), x, y]);
+  }
+  const tex = scene.textures.addCanvas(PEOPLE_TEX, cv)!; for (const [name, x, y] of names) tex.add(name, 0, x, y, CELL, CELL);
+}
 /* ----- vehicles: facing down (+y), so the front is at the bottom ----- */
 export function vehicleTex(s: Phaser.Scene, type: 'car' | 'taxi' | 'van' | 'bus', col: string) {
   const dims = { car: [24, 44], taxi: [24, 44], van: [28, 60], bus: [32, 96] }[type], w = dims[0], h = dims[1];
@@ -141,3 +153,8 @@ export const trainTex = (s: Phaser.Scene) => makeTex(s, 'g_train', TRAIN_LEN + 1
   car(0, 82, true); for (let i = 0; i < 3; i++) car(86 + i * 112, 108, false);
 });
 export const platformTex = (s: Phaser.Scene) => makeTex(s, 'st_train_ghost', 8, 8, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 8, 8); });
+/** Soft radial light, tinted and scaled per use; drawn additively at night. */
+export const glowTex = (s: Phaser.Scene) => makeTex(s, 'glow', 64, 64, c => {
+  const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+});

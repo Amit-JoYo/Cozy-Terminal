@@ -16,7 +16,7 @@ export interface Hooks {
 }
 export const noHooks: Hooks = { earn() {}, served() {}, toast() {}, sfx() {}, dayEnd() {}, track() {} };
 
-const PCOLS = ['#E07A5F', '#3D405B', '#81B29A', '#E9A23B', '#6A4C93', '#1982C4', '#7BA428', '#D1495B', '#4D908E'];
+export const PCOLS = ['#E07A5F', '#3D405B', '#81B29A', '#E9A23B', '#6A4C93', '#1982C4', '#7BA428', '#D1495B', '#4D908E'];
 const VT = {
   car: { w: 24, h: 44, min: 1, max: 3, cols: ['#c8472f', '#3d405b', '#2f6f8f', '#6b8e5a', '#8c8c8c', '#a0522d'], label: 'A car' },
   taxi: { w: 24, h: 44, min: 1, max: 2, cols: ['#f2c230'], label: 'A taxi' },
@@ -93,7 +93,7 @@ export class World {
     if (lv(ap.up, 'transfer') > 0 && !this.arrival && ts) this.arrival = this.mkGate(ts, 20);
   }
   private mkGate(s: Pick<Gate, 'i' | 'name' | 'gx' | 'top' | 'transfer'>, t: number): Gate {
-    return { ...s, hall: [], gq: [], cab: [], coming: 0, state: 'away', t, plane: null, br: 0, called: 0, seated: 0, cap: 12, order: [], call: 0, scanning: null, scan: 0, n: 0, emit: 0, party: null, kind: 'narrow', scale: 1 };
+    return { ...s, hall: [], gq: [], cab: [], coming: 0, state: 'away', t, plane: null, br: 0, called: 0, seated: 0, cap: 12, order: [], call: 0, scanning: null, scan: 0, n: 0, emit: 0, party: null, kind: 'narrow', scale: 1, walking: 0 };
   }
 
   /* ----- helpers shared with flights.ts ----- */
@@ -284,6 +284,7 @@ export class World {
     if (ap.dayT >= DAY_LEN) this.endDay();
   }
   private movePax(dt: number) {
+    this.indexQueues();
     const { lay } = this;
     for (const p of this.pax) {
       p.age += dt;
@@ -292,8 +293,8 @@ export class World {
         tg = p.route[0] ?? null;
         if (!tg) { if (p.done) { const d = p.done; p.done = null; d(p); } else p.dead = true; continue; }
       } else if (p.st === 'q') {
-        const pl = p.pool!, i = pl.q.indexOf(p); tg = pl.slot(i, p); p.qt += dt;
-        if (pl.pat && !p.noPat && p.qt > this.st.patience) { pl.q.splice(i, 1); this.missed(p); this.leave(p); continue; }
+        const pl = p.pool!, i = p.qi!; tg = pl.slot(i, p); p.qt += dt;
+        if (pl.pat && !p.noPat && p.qt > this.st.patience) { pl.q.splice(pl.q.indexOf(p), 1); this.missed(p); this.leave(p); continue; }
       } else if (p.st === 'toSvc' || p.st === 'svc') tg = p.srv!.spot;
       else if (p.st === 'hall') tg = hallSlotOf(this, p, 'hall');
       else if (p.st === 'gq') tg = hallSlotOf(this, p, 'gq');
@@ -304,6 +305,13 @@ export class World {
     }
     this.pax = this.pax.filter(p => !p.dead);
     void lay;
+  }
+  /** One pass that numbers everyone in every line, so a passenger can find its slot without searching the queue. */
+  private indexQueues() {
+    const num = (a: Pax[]) => { for (let i = 0; i < a.length; i++) a[i].qi = i; };
+    num(this.chk.q); num(this.sec.q); if (this.pri) num(this.pri.q);
+    for (const k of this.kiosks) num(k.q); for (const s of this.shops) num(s.q);
+    for (const g of this.gates) { num(g.hall); num(g.gq); }
   }
   private endDay() {
     const ap = this.ap, t = ap.today;
@@ -317,5 +325,5 @@ export class World {
 }
 function hallSlotOf(w: World, p: Pax, kind: 'hall' | 'gq'): Pt {
   const g = p.gate!;
-  return kind === 'hall' ? hallSlot(w.lay, g, g.hall.indexOf(p)) : gqSlot(w.lay, g, g.gq.indexOf(p));
+  return kind === 'hall' ? hallSlot(w.lay, g, p.qi ?? 0) : gqSlot(w.lay, g, p.qi ?? 0);
 }

@@ -1,12 +1,12 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { FluentProvider } from '@fluentui/react-components';
 import type { GameStore, PanelName } from './state/store';
-import { WorldMap } from './ui/WorldMap';
+
 import { BuildPanel } from './ui/BuildPanel';
 import { GoalsPanel } from './ui/GoalsPanel';
 import { Header } from './ui/Header';
 import { SettingsPanel } from './ui/SettingsPanel';
-import { Stage } from './ui/Stage';
+
 import { StatsPanel } from './ui/StatsPanel';
 import { StatusPanel } from './ui/StatusPanel';
 import { Icon } from './ui/icons';
@@ -14,6 +14,11 @@ import { StoreCtx, useIsMobile, useStore } from './ui/hooks';
 import { theme } from './ui/theme';
 
 const NAV: [PanelName, string, string][] = [['status', 'Airport', 'map'], ['build', 'Build', 'build'], ['goals', 'Goals', 'goals'], ['stats', 'Stats', 'chart'], ['settings', 'Settings', 'gear']];
+
+// Phaser (about 1.2 MB) and the world map load after the interface, so the first screen appears quickly.
+const Stage = lazy(() => import('./ui/Stage').then(m => ({ default: m.Stage })));
+const WorldMap = lazy(() => import('./ui/WorldMap').then(m => ({ default: m.WorldMap })));
+const Loading = ({ text }: { text: string }) => <div className="loading" role="status"><span className="spin" />{text}</div>;
 
 function PanelContent({ name }: { name: PanelName }) {
   return name === 'status' ? <StatusPanel /> : name === 'build' ? <BuildPanel /> : name === 'goals' ? <GoalsPanel /> : name === 'stats' ? <StatsPanel /> : <SettingsPanel />;
@@ -48,7 +53,7 @@ function Shell() {
     <div className={`app ${mobile ? 'mobile' : 'desktop'} ${mobile && store.sheetOpen ? 'sheeted' : ''}`}>
       <Header />
       <main>
-        <Stage />
+        <Suspense fallback={<div className="stage"><Loading text="Loading the airport..." /></div>}><Stage /></Suspense>
         {!mobile && <aside className="side">{nav}<div className="scroll"><PanelContent name={store.panel} /></div></aside>}
         {mobile && store.sheetOpen && (
           <section className="sheet" aria-label={store.panel}>
@@ -56,7 +61,7 @@ function Shell() {
             <div className="scroll"><PanelContent name={store.panel} /></div>
           </section>
         )}
-        {store.worldOpen && <WorldMap />}
+        {store.worldOpen && <Suspense fallback={<div className="worldmap"><Loading text="Opening the world map..." /></div>}><WorldMap /></Suspense>}
       </main>
       {mobile && nav}
     </div>

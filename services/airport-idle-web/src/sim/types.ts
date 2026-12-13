@@ -8,7 +8,7 @@ export interface Pax {
   id: number; x: number; y: number; party: Party; transfer: boolean; st: PaxState;
   route: Pt[]; done: ((p: Pax) => void) | null; qt: number; age: number;
   srv: Srv | null; pool: Pool | null; gate: Gate | null; j: number; ph: number; col: string; seat: number;
-  dead?: boolean; noPat?: boolean; leaving?: boolean; boarding?: Gate | null; shopper: boolean; vip: boolean;
+  qi?: number; dead?: boolean; noPat?: boolean; leaving?: boolean; boarding?: Gate | null; shopper: boolean; vip: boolean;
   cs?: 'aisle' | 'stow' | 'seatin' | 'seated'; cx?: number; cy?: number; ts?: number;
 }
 export interface Srv { x: number; y: number; spot: Pt; cur: Pax | null; inb: Pax | null; t: number; dur: number; down: number }
@@ -28,7 +28,7 @@ export type GateState = 'away' | 'arriving' | 'boarding' | 'closing' | 'pushback
 export interface Gate extends Stand {
   hall: Pax[]; gq: Pax[]; cab: Pax[]; coming: number; state: GateState; t: number; plane: Plane | null; br: number;
   called: number; seated: number; cap: number; order: number[]; call: number; scanning: Pax | null; scan: number;
-  n: number; emit: number; party: Party | null; kind: PlaneKind; scale: number;
+  n: number; emit: number; party: Party | null; kind: PlaneKind; scale: number; walking: number;
 }
 export interface Vehicle {
   type: 'car' | 'taxi' | 'van' | 'bus'; w: number; h: number; col: string; x: number; y: number;
@@ -46,7 +46,7 @@ export interface AirportSave {
   today: { pax: number; coins: number; wait: number; missed: number };
   reports: DayReport[]; byStation: Record<Station, number>;
 }
-export interface Settings { autosave: number; reduced: boolean; offline: boolean; music: number; sfx: number; manager: boolean }
+export interface Settings { autosave: number; reduced: boolean; offline: boolean; music: number; sfx: number; manager: boolean; hiDpi: boolean }
 export interface DailyItem { id: string; metric: string; target: number; base: number; reward: number; claimed: boolean; notified?: boolean }
 export interface DailyState { date: string; items: DailyItem[]; bonusClaimed: boolean; streak: number; lastFull: string }
 export interface SaveData {

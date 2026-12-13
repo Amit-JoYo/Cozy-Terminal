@@ -4,50 +4,56 @@ import type { Gate, Pax, Vehicle } from '../sim/types';
 import type { Station } from '../sim/config';
 import { clamp, fmtShort } from '../sim/util';
 import { P, bridgeEnd, rotPt } from '../sim/planes';
-import { SS, trainTex, bridgeCabTex, deskTex, gseTex, kioskTex, laneTex, personTex, shopTex, vehicleTex } from './sprites';
+import { PLANE_SCALE } from '../sim/stats';
+import { SS, trainTex, bridgeCabTex, deskTex, gseTex, kioskTex, laneTex, ensurePeopleAtlas, glowTex, PEOPLE_TEX, personFrame, shopTex, vehicleTex } from './sprites';
 
 export interface Hot { x: number; y: number; w: number; h: number; tab: string }
 const C = (h: string) => parseInt(h.slice(1), 16);
 const PRICE_TAB: Record<string, string> = { desk: 'Check-in', kiosk: 'Check-in', lane: 'Security', priority: 'Security', gate: 'Gates', transfer: 'Arrivals', van: 'Arrivals', bus: 'Arrivals', train: 'Arrivals' };
 
-/** Small pool of Phaser Text objects so labels are cheap to update every frame. */
+interface LabelOpts { size?: number; color?: string; scale?: number; alpha?: number; origin?: number; wrap?: number }
+/** Pool of Phaser Text objects. Phaser re-rasterises text on every style call, so a label is only touched when something about it changed. */
 class Labels {
-  private map = new Map<string, Phaser.GameObjects.Text>(); private used = new Set<string>();
+  private map = new Map<string, { t: Phaser.GameObjects.Text; sig: string }>(); private used = new Set<string>();
   constructor(private scene: Phaser.Scene) {}
-  put(key: string, text: string, x: number, y: number, o: { size?: number; color?: string; scale?: number; alpha?: number; origin?: number; wrap?: number } = {}) {
-    let t = this.map.get(key);
-    if (!t) { t = this.scene.add.text(0, 0, text, { fontFamily: 'system-ui, Segoe UI, sans-serif', fontStyle: '800', fontSize: '12px', color: '#26323b', resolution: 2 }).setDepth(6); this.map.set(key, t); }
-    if (t.text !== text) t.setText(text);
-    t.setFontSize(o.size ?? 12).setColor(o.color ?? '#26323b').setScale(o.scale ?? 1).setAlpha(o.alpha ?? 1).setOrigin(o.origin ?? .5).setWordWrapWidth(o.wrap ?? 0).setPosition(x, y).setVisible(true);
+  put(key: string, text: string, x: number, y: number, o: LabelOpts = {}) {
+    let e = this.map.get(key);
+    if (!e) { e = { t: this.scene.add.text(0, 0, text, { fontFamily: 'system-ui, Segoe UI, sans-serif', fontStyle: '800', fontSize: '12px', color: '#26323b', resolution: 2 }).setDepth(6), sig: '' }; this.map.set(key, e); }
+    const t = e.t, size = o.size ?? 12, color = o.color ?? '#26323b', wrap = o.wrap ?? 0, sig = `${text}|${Math.round(size * 4)}|${color}|${wrap}`;
+    if (sig !== e.sig) { e.sig = sig; t.setText(text).setFontSize(size).setColor(color).setWordWrapWidth(wrap); }
+    t.setScale(o.scale ?? 1).setAlpha(o.alpha ?? 1).setOrigin(o.origin ?? .5).setPosition(x, y);
+    if (!t.visible) t.setVisible(true);
     this.used.add(key); return t;
   }
-  end() { for (const [k, t] of this.map) if (!this.used.has(k)) t.setVisible(false); this.used.clear(); }
-  clear() { for (const t of this.map.values()) t.destroy(); this.map.clear(); }
+  end() { for (const e of this.map.values()) e.t.visible = false; for (const k of this.used) this.map.get(k)!.t.visible = true; this.used.clear(); }
+  clear() { for (const e of this.map.values()) e.t.destroy(); this.map.clear(); }
 }
 
 /** Pool of Phaser Images keyed by what they show. Anything not drawn in a frame is destroyed. */
 class Sprites {
   private map = new Map<string, Phaser.GameObjects.Image>(); private used = new Set<string>();
   constructor(private scene: Phaser.Scene) {}
-  put(key: string, tex: string, x: number, y: number, o: { rot?: number; depth?: number; alpha?: number; tint?: number; scale?: number; origin?: number } = {}) {
+  put(key: string, tex: string, x: number, y: number, o: { rot?: number; depth?: number; alpha?: number; tint?: number; scale?: number; origin?: number; frame?: string; blend?: number } = {}) {
     let im = this.map.get(key);
-    if (!im) { im = this.scene.add.image(0, 0, tex); this.map.set(key, im); }
-    if (im.texture.key !== tex) im.setTexture(tex);
-    im.setOrigin(o.origin ?? .5).setPosition(x, y).setRotation(o.rot ?? 0).setScale((o.scale ?? 1) / SS).setDepth(o.depth ?? 2).setAlpha(o.alpha ?? 1);
-    if (o.tint !== undefined) im.setTint(o.tint); else im.clearTint();
+    if (!im) { im = this.scene.add.image(0, 0, tex, o.frame); this.map.set(key, im); }
+    if (im.texture.key !== tex || (o.frame !== undefined && im.frame.name !== o.frame)) im.setTexture(tex, o.frame);
+    im.setPosition(x, y).setRotation(o.rot ?? 0);
+    const sc = (o.scale ?? 1) / SS, a = o.alpha ?? 1, org = o.origin ?? .5, d = o.depth ?? 2;
+    if (im.scaleX !== sc) im.setScale(sc); if (im.alpha !== a) im.setAlpha(a); if (im.originX !== org) im.setOrigin(org); if (im.depth !== d) im.setDepth(d);
+    if (o.blend !== undefined && im.blendMode !== o.blend) im.setBlendMode(o.blend);
+    if (o.tint !== undefined) { if (im.tintTopLeft !== o.tint || !im.isTinted) im.setTint(o.tint); } else if (im.isTinted) im.clearTint();
     this.used.add(key); return im;
   }
   end() { for (const [k, im] of this.map) if (!this.used.has(k)) { im.destroy(); this.map.delete(k); } this.used.clear(); }
   clear() { for (const im of this.map.values()) im.destroy(); this.map.clear(); }
 }
-
 export class Renderer {
   private sp: Sprites; private look = new Map<number, { x: number; y: number; rot: number; dist: number }>();
   private gSt: Phaser.GameObjects.Graphics; private gGate: Phaser.GameObjects.Graphics; private gMob: Phaser.GameObjects.Graphics; private gTop: Phaser.GameObjects.Graphics;
   private labels: Labels; hot: Hot[] = []; private mid = false; private far = false;
   constructor(private scene: Phaser.Scene, private store: GameStore) {
     this.gSt = scene.add.graphics().setDepth(1.5); this.gGate = scene.add.graphics().setDepth(4); this.gMob = scene.add.graphics().setDepth(5.2); this.gTop = scene.add.graphics().setDepth(5.5);
-    this.labels = new Labels(scene); this.sp = new Sprites(scene);
+    this.labels = new Labels(scene); this.sp = new Sprites(scene); ensurePeopleAtlas(scene);
   }
   destroy() { this.gSt.destroy(); this.gGate.destroy(); this.gMob.destroy(); this.gTop.destroy(); this.labels.clear(); this.sp.clear(); }
 
@@ -56,7 +62,7 @@ export class Renderer {
   private ring(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, f: number) {
     g.lineStyle(3, 0x2e8b57, 1); g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(f, 0, 1), false); g.strokePath();
   }
-  private staff(_g: Phaser.GameObjects.Graphics, x: number, y: number, rot = 0) { this.sp.put('staff' + Math.round(x) + '_' + Math.round(y), personTex(this.scene, '#F2A541', Math.round(x) % 3, Math.round(y) % 3, 2, 0), x, y, { rot, depth: 1.4 }); }
+  private staff(_g: Phaser.GameObjects.Graphics, x: number, y: number, rot = 0) { this.sp.put('staff' + Math.round(x) + '_' + Math.round(y), PEOPLE_TEX, x, y, { rot, depth: 1.4, frame: personFrame('#F2A541', Math.round(x) % 3, Math.round(y) % 3, 2, 0) }); }
   private price(id: string) { const s = this.store.upgradeState(id); return s.locked ? `Lv ${s.u.unlock}` : fmtShort(s.cost) + ' coins'; }
   private ghost(key: string, x: number, y: number, w: number, h: number, label: string, sub: string, id: string, k: number) {
     const g = this.gSt; this.fillRR(g, x, y, w, h, 6, '#fbf6ec', .55);
@@ -76,7 +82,7 @@ export class Renderer {
     this.fillRR(this.gTop, x - w / 2, y - h / 2, w, h, 9 * k, col);
   }
 
-  draw(t: number, view: { x: number; y: number; w: number; h: number }, zoom: number) {
+  draw(t: number, view: { x: number; y: number; w: number; h: number }, zoom: number, night = 0) {
     const { world: w } = this.store, k = clamp(.6 / zoom, 1, 2.4);
     const inV = (o: { x: number; y: number }) => o.x > view.x - 90 && o.x < view.x + view.w + 90 && o.y > view.y - 90 && o.y < view.y + view.h + 90;
     for (const g of [this.gSt, this.gGate, this.gMob, this.gTop]) g.clear();
@@ -88,8 +94,35 @@ export class Renderer {
     for (const id of this.look.keys()) if (!seen.has(id)) this.look.delete(id);
     w.planes.forEach((pl, i) => { if (pl.rev && pl.moving) this.sp.put('tug' + i, gseTex(this.scene, 'tug'), pl.x + Math.sin(pl.hdg) * 88, pl.y - Math.cos(pl.hdg) * 88, { rot: pl.hdg, depth: 3.4 }); });
     if (!this.store.settings.reduced) w.floaters.forEach((f, i) => this.labels.put('f' + i, f.txt, f.x, f.y, { size: 14 * Math.min(k, 1.6), color: f.col, alpha: clamp(f.life, 0, 1) }));
+    this.lights(t, night, view);
     this.hintBubble(view, zoom, t);
     this.labels.end(); this.sp.end();
+  }
+
+  /** Warm lights on stations, headlights and aircraft navigation lights. Station and car lights only exist at night, so by day this costs nothing. */
+  private lights(t: number, night: number, view: { x: number; y: number; w: number; h: number }) {
+    const { world: w } = this.store, l = w.lay, tex = glowTex(this.scene), add = Phaser.BlendModes.ADD;
+    const inV = (x: number, y: number) => x > view.x - 120 && x < view.x + view.w + 120 && y > view.y - 120 && y < view.y + view.h + 120;
+    if (night > .05) {
+      const a = Math.min(1, night), warm = 0xffd58a;
+      const glow = (key: string, x: number, y: number, size: number, col = warm, k = .75) => { if (inV(x, y)) this.sp.put(key, tex, x, y, { depth: 21, blend: add, tint: col, alpha: a * k, scale: size / 64 }); };
+      w.chk.srv.forEach((s, i) => glow('lc' + i, l.chkX + 4, s.y, 96, 0xbfe8ff, .55));
+      w.sec.srv.forEach((s, i) => glow('ls' + i, l.laneX + 50, s.y, 150, 0xbfe8ff, .5));
+      w.shops.forEach(sp => { const sl = l.shops.find(z => z.def === sp.def)!; glow('lp' + sp.def!.id, sl.x, sl.top ? 372 : 1132, 150, warm, .85); });
+      w.gates.forEach(g => { const r = rotPt(l, g); glow('lg' + g.name, r.x, r.y, 120, 0xfff0c0, .7); });
+      w.vehicles.forEach((v, i) => { for (const sx of [-1, 1]) glow('lv' + i + sx, v.x + sx * v.w * .32, v.y + v.h / 2 + 14, 54, 0xfff2c0, .9); });
+      l.doors.forEach((y, i) => glow('ld' + i, l.term.x0 + 6, y, 64, warm, .4));
+    }
+    const blink = Math.sin(t * 7) > .75, base = .35 + .65 * Math.min(1, night * 1.2);
+    w.planes.forEach((pl, i) => {
+      if (!inV(pl.x, pl.y)) return;
+      const k = (1 + pl.alt * .45) * PLANE_SCALE[pl.kind], tx = pl.kind === 'wide' ? 1.1 : pl.kind === 'regional' ? .92 : 1, c = Math.cos(pl.hdg), s = Math.sin(pl.hdg);
+      const at = (lx: number, ly: number) => ({ x: pl.x + (lx * tx * c - ly * s) * k, y: pl.y + (lx * tx * s + ly * c) * k });
+      const wl = at(-74, 28), wr = at(74, 28), tl = at(0, 72);
+      this.sp.put('nl' + i, tex, wl.x, wl.y, { depth: 21, blend: add, tint: 0xff3b30, alpha: base, scale: 26 / 64 });
+      this.sp.put('nr' + i, tex, wr.x, wr.y, { depth: 21, blend: add, tint: 0x30e070, alpha: base, scale: 26 / 64 });
+      if (blink) this.sp.put('ns' + i, tex, tl.x, tl.y, { depth: 21, blend: add, tint: 0xffffff, alpha: base, scale: 36 / 64 });
+    });
   }
 
   private trainsDraw(k: number) {
@@ -205,7 +238,7 @@ export class Renderer {
     if (d > .04) { const want = Math.atan2(dx, -dy), diff = Math.atan2(Math.sin(want - lk.rot), Math.cos(want - lk.rot)); lk.rot += diff * .35; lk.dist += d; }
     lk.x = p.x; lk.y = p.y;
     const moving = d > .04 && !reduced, frame = moving ? 1 + (Math.floor(lk.dist / 5) % 2) : 0;
-    this.sp.put('p' + p.id, personTex(this.scene, p.col, (p.id >> 2) % 3, (p.id >> 4) % 3, p.id % 3, frame), p.x, p.y, { rot: lk.rot, depth: 5 + p.y / 100000, tint: imp > .6 ? 0xff9a8a : undefined });
+    this.sp.put('p' + p.id, PEOPLE_TEX, p.x, p.y, { rot: lk.rot, depth: 5, frame: personFrame(p.col, (p.id >> 2) % 3, (p.id >> 4) % 3, p.id % 3, frame), tint: imp > .6 ? 0xff9a8a : undefined });
     if (p.vip && this.store.world.pri) this.dot(g, p.x, p.y - 11, 1.8, '#f5c542');
     if (imp > .8) { g.fillStyle(0xc8472f, 1); g.fillRect(p.x - 1.2, p.y - 24, 2.6, 7); g.fillCircle(p.x, p.y - 14.5, 1.5); }
   }

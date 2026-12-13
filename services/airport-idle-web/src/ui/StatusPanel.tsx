@@ -12,8 +12,8 @@ const stat = (per: number, busy: number, crit: number): [string, 'success' | 'wa
 export function CabinView() {
   const store = useStore(), ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    let raf = 0; const c = ref.current!.getContext('2d')!;
-    const f = () => { drawCabin(c, store.world, store.cabSel); raf = requestAnimationFrame(f); }; f();
+    let raf = 0, last = 0; const c = ref.current!.getContext('2d')!;
+    const f = (now: number) => { raf = requestAnimationFrame(f); if (now - last < 50 || document.hidden) return; last = now; drawCabin(c, store.world, store.cabSel); }; raf = requestAnimationFrame(f);
     return () => cancelAnimationFrame(raf);
   }, [store]);
   const g = store.world.gates[store.cabSel] ?? store.world.gates[0];

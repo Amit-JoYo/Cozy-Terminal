@@ -6,6 +6,7 @@ import { miniMap, paintBackground, planeShadowTexture, planeTexture } from './pa
 import { Renderer } from './render';
 import { standC } from '../sim/planes';
 import { PLANE_SCALE, PlaneKind } from '../sim/stats';
+import { daylight } from './daylight';
 
 import type { ViewName } from '../state/hints';
 export type { ViewName };
@@ -13,16 +14,19 @@ export type { ViewName };
 /** Phaser scene: owns the camera (pan, zoom, pinch), the static background texture, plane sprites and the dynamic renderer. */
 export class GameScene extends Phaser.Scene {
   mini: HTMLCanvasElement | null = null;
-  private store!: GameStore; private dyn!: Renderer; private bg: Phaser.GameObjects.Image | null = null; private worldRef: unknown = null;
+  private store!: GameStore; private dyn!: Renderer; private worldRef: unknown = null;
   private planes = new Map<object, { img: Phaser.GameObjects.Image; sh: Phaser.GameObjects.Image }>();
   private cx = 0; private cy = 0; private drag = { moved: 0, active: false }; private lastPinch = 0;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>; private texN = 0;
 
+  /** Backing-store scale: the canvas is dpr times larger than its CSS size, so camera zoom and pixel sizes are in device pixels. */
+  dpr = 1; private lowT = 0; private shade!: Phaser.GameObjects.Rectangle; private tiles: Phaser.GameObjects.Image[] = []; private tileKeys: string[] = []; night = 0;
   constructor() { super('game'); }
   init(d: { store: GameStore }) { this.store = d.store; }
 
   create() {
     this.dyn = new Renderer(this, this.store);
+    this.shade = this.add.rectangle(0, 0, 10, 10, 0xffffff).setOrigin(0).setDepth(20).setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.input.addPointer(2);
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,PLUS,MINUS,HOME') as Record<string, Phaser.Input.Keyboard.Key>;
@@ -41,27 +45,34 @@ export class GameScene extends Phaser.Scene {
   /** Called when the active airport changes: new background, new plane sprites, camera reset. */
   private rebuild() {
     const w = this.store.world, n = ++this.texN;
-    this.bg?.destroy(); for (const o of this.planes.values()) { o.img.destroy(); o.sh.destroy(); } this.planes.clear();
+    for (const t of this.tiles) t.destroy(); for (const k of this.tileKeys) this.textures.remove(k); this.tiles = []; this.tileKeys = [];
+    for (const o of this.planes.values()) { o.img.destroy(); o.sh.destroy(); } this.planes.clear();
     const canvas = paintBackground(w.def, w.lay);
     this.mini = miniMap(canvas);
-    this.textures.addCanvas('bg' + n, canvas);
-    this.bg = this.add.image(0, 0, 'bg' + n).setOrigin(0, 0).setDepth(0);
-    if (!this.textures.exists('plane-shadow')) this.textures.addCanvas('plane-shadow', planeShadowTexture());
+    // the background is cut into tiles so it also fits GPUs with small texture limits and never needs one giant texture
+    const TILE = 2048;
+    for (let x = 0; x < canvas.width; x += TILE) {
+      const tw = Math.min(TILE, canvas.width - x), tile = document.createElement('canvas'); tile.width = tw; tile.height = canvas.height;
+      tile.getContext('2d')!.drawImage(canvas, x, 0, tw, canvas.height, 0, 0, tw, canvas.height);
+      const key = `bg${n}_${x}`; this.textures.addCanvas(key, tile); this.tileKeys.push(key); this.tiles.push(this.add.image(x, 0, key).setOrigin(0, 0).setDepth(0));
+    }    if (!this.textures.exists('plane-shadow')) this.textures.addCanvas('plane-shadow', planeShadowTexture());
     this.worldRef = w; this.goView('terminal');
   }
   private planeKey(col: string, kind: PlaneKind) { const k = 'plane' + col + kind; if (!this.textures.exists(k)) this.textures.addCanvas(k, planeTexture(col, kind)); return k; }
 
   /* ----- camera ----- */
   private clampCam() {
-    const c = this.cameras.main, l = this.lay; c.setZoom(clamp(c.zoom, this.minZoom(), 2.2));
+    const c = this.cameras.main, l = this.lay; c.setZoom(clamp(c.zoom, this.minZoom(), 2.2 * this.dpr));
     const vw = c.width / c.zoom, vh = c.height / c.zoom;
     this.cx = vw >= l.W ? l.W / 2 : clamp(this.cx, vw / 2, l.W - vw / 2); this.cy = vh >= l.H ? l.H / 2 : clamp(this.cy, vh / 2, l.H - vh / 2);
     c.centerOn(this.cx, this.cy);
   }
   zoomAt(z: number, sx: number, sy: number) {
     const c = this.cameras.main, wx = this.cx + (sx - c.width / 2) / c.zoom, wy = this.cy + (sy - c.height / 2) / c.zoom;
-    c.setZoom(clamp(z, this.minZoom(), 2.2)); this.cx = wx - (sx - c.width / 2) / c.zoom; this.cy = wy - (sy - c.height / 2) / c.zoom; this.clampCam();
+    c.setZoom(clamp(z, this.minZoom(), 2.2 * this.dpr)); this.cx = wx - (sx - c.width / 2) / c.zoom; this.cy = wy - (sy - c.height / 2) / c.zoom; this.clampCam();
   }
+  /** Zoom as the player sees it: screen pixels per world unit in CSS pixels. */
+  cssZoom() { return this.cameras.main.zoom / this.dpr; }
   zoomBy(f: number) { const c = this.cameras.main; this.zoomAt(c.zoom * f, c.width / 2, c.height / 2); }
   lookAt(x: number, y: number, z?: number) { if (z) this.cameras.main.setZoom(z); this.cx = x; this.cy = y; this.clampCam(); }
   view() { const c = this.cameras.main, w = c.width / c.zoom, h = c.height / c.zoom; return { x: this.cx - w / 2, y: this.cy - h / 2, w, h }; }
@@ -100,13 +111,21 @@ export class GameScene extends Phaser.Scene {
     this.store.tick();
     if (this.worldRef !== this.store.world) this.rebuild();
     if (this.store.viewRequest) { this.goView(this.store.viewRequest); this.store.viewRequest = null; }
-    const c = this.cameras.main, kk = this.keys, sp = 700 * delta / 1000 / c.zoom;
+    const c = this.cameras.main, kk = this.keys, sp = 700 * this.dpr * delta / 1000 / c.zoom;
     if (kk.D.isDown || kk.RIGHT.isDown) this.cx += sp; if (kk.A.isDown || kk.LEFT.isDown) this.cx -= sp;
     if (kk.S.isDown || kk.DOWN.isDown) this.cy += sp; if (kk.W.isDown || kk.UP.isDown) this.cy -= sp;
     if (Phaser.Input.Keyboard.JustDown(kk.PLUS)) this.zoomBy(1.2); if (Phaser.Input.Keyboard.JustDown(kk.MINUS)) this.zoomBy(1 / 1.2);
     if (Phaser.Input.Keyboard.JustDown(kk.HOME)) this.goView('terminal');
     this.clampCam();
-    this.syncPlanes(); this.dyn.draw(time / 1000, this.view(), c.zoom);
+    this.syncPlanes(); const v = this.view(), dl = this.store.settings.reduced ? { color: 0xffffff, night: 0 } : daylight(this.store.world.ap.day, this.store.world.ap.dayT);
+    this.night = dl.night; this.shade.setPosition(v.x, v.y).setSize(v.w, v.h).setVisible(dl.color !== 0xffffff).setFillStyle(dl.color);
+    this.dyn.draw(time / 1000, v, c.zoom / this.dpr, dl.night); this.watchFps(delta);
+  }
+  /** If a sharp (high-DPI) canvas runs slowly on this device, quietly fall back to normal resolution. */
+  private watchFps(delta: number) {
+    if (this.dpr <= 1 || document.visibilityState !== 'visible' || delta > 250) return; // long gaps mean the tab slept, not that the game is slow
+    this.lowT = delta > 38 ? this.lowT + delta : Math.max(0, this.lowT - delta * 2);
+    if (this.lowT > 8000) { this.lowT = 0; this.store.setSettings({ hiDpi: false }); this.store.toast('Switched to standard graphics to keep the game smooth. You can change this in Settings.'); }
   }
   private syncPlanes() {
     const live = new Set<object>(this.store.world.planes);

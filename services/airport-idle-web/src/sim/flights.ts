@@ -24,7 +24,7 @@ function pay(w: World, p: Pax, g: Gate) {
   w.pay(fare, 'gate', c.x, c.y, lucky ? '#d4a017' : seatMul(w.st, p.seat) > 1 ? '#6a4c93' : '#9a5b00'); if (p.transfer) w.hooks.track('transfer');
   w.hooks.sfx('coin'); w.served(p.age, q);
 }
-function enterCabin(p: Pax, g: Gate) { p.dead = true; p.boarding = null; Object.assign(p, { cs: 'aisle', cx: 250, cy: 90 }); g.cab.push(p); }
+function enterCabin(p: Pax, g: Gate) { p.dead = true; p.boarding = null; g.walking--; Object.assign(p, { cs: 'aisle', cx: 250, cy: 90 }); g.cab.push(p); }
 function cabinStep(w: World, g: Gate, dt: number) {
   let ahead: Pax | null = null;
   for (const c of g.cab) {
@@ -68,12 +68,12 @@ export function runGates(w: World, dt: number) {
       if (g.scanning) {
         g.scan -= dt;
         if (g.scan <= 0) {
-          const p = g.scanning; g.scanning = null; g.gq.shift(); p.boarding = g;
+          const p = g.scanning; g.scanning = null; g.gq.shift(); p.boarding = g; g.walking++;
           w.walk(p, [P(lay, g, 60, -50), rotPt(lay, g), doorPt(lay, g)], q => enterCabin(q, g));
         }
       }
       cabinStep(w, g, dt);
-      const busy = g.gq.length || g.cab.some(c => c.cs !== 'seated') || w.pax.some(p => p.boarding === g);
+      const busy = g.gq.length || g.walking > 0 || g.cab.some(c => c.cs !== 'seated');
       if ((!open || g.seated >= g.cap) && !busy) { g.state = 'closing'; w.hooks.track('flight'); w.say(`Flight from ${g.name} departing with ${g.seated} passengers`); w.hooks.sfx('chime'); }
     } else if (g.state === 'closing') {
       if (g.br <= 0 && !w.storm) { g.state = 'pushback'; depart(w, g, () => { g.state = 'away'; g.t = st.gateWait; }); }

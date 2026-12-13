@@ -1,7 +1,7 @@
 import { AIRPORTS, OFFLINE_CAP_HOURS, SAVE_KEY, SAVE_VERSION } from '../sim/config';
 import type { AirportSave, SaveData, Settings } from '../sim/types';
 
-export const defaultSettings = (): Settings => ({ autosave: 30, reduced: false, offline: true, music: .5, sfx: .7, manager: true });
+export const defaultSettings = (): Settings => ({ autosave: 30, reduced: false, offline: true, music: .5, sfx: .7, manager: true, hiDpi: true });
 export const freshAirport = (unlocked = false): AirportSave => ({
   unlocked, up: {}, pax: 0, coins: 0, day: 1, dayT: 0, sat: 90, rate: 0,
   today: { pax: 0, coins: 0, wait: 0, missed: 0 }, reports: [], byStation: { check: 0, sec: 0, shop: 0, gate: 0 },

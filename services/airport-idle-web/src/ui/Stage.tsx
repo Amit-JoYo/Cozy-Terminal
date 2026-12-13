@@ -9,16 +9,16 @@ import { sceneRef, useStore } from './hooks';
 function Minimap() {
   const store = useStore(), ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    let raf = 0; const cv = ref.current!, c = cv.getContext('2d')!;
-    const f = () => {
-      raf = requestAnimationFrame(f); const sc = sceneRef.current; if (!sc?.mini) return;
+    let raf = 0, last = 0; const cv = ref.current!, c = cv.getContext('2d')!;
+    const f = (now: number) => {
+      raf = requestAnimationFrame(f); if (now - last < 66 || document.hidden) return; last = now; const sc = sceneRef.current; if (!sc?.mini) return;
       const m = sc.mini; if (cv.width !== m.width) { cv.width = m.width; cv.height = m.height; }
       const l = store.world.lay, k = m.width / l.W, v = sc.view();
       c.drawImage(m, 0, 0); c.fillStyle = '#fff'; for (const p of store.world.planes) { c.beginPath(); c.arc(p.x * k, p.y * k, 2.5, 0, 7); c.fill(); }
       c.fillStyle = '#F2A541'; for (const p of store.world.vehicles) c.fillRect(p.x * k - 1, p.y * k - 2, 2, 4);
       c.strokeStyle = '#F2A541'; c.lineWidth = 2; c.strokeRect(v.x * k, v.y * k, v.w * k, v.h * k);
     };
-    f(); return () => cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(f); return () => cancelAnimationFrame(raf);
   }, [store]);
   const jump = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.type === 'pointermove' && e.buttons === 0) return;
@@ -32,14 +32,20 @@ const VIEWS: [ViewName, string][] = [['landside', 'Entrance'], ['terminal', 'Ter
 
 export function Stage() {
   const store = useStore(), host = useRef<HTMLDivElement>(null);
+  const hiDpi = store.settings.hiDpi;
   useEffect(() => {
-    const scene = new GameScene(), game = new Phaser.Game({
-      type: Phaser.AUTO, parent: host.current!, backgroundColor: '#c9dcae', disableContextMenu: true, audio: { noAudio: true },
-      scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' }, render: { antialias: true },
+    const el = host.current!, dpr = hiDpi ? Math.min(window.devicePixelRatio || 1, 2) : 1, size = () => ({ w: Math.max(2, Math.round(el.clientWidth * dpr)), h: Math.max(2, Math.round(el.clientHeight * dpr)) });
+    const scene = new GameScene(), s0 = size(); scene.dpr = dpr;
+    const game = new Phaser.Game({
+      type: Phaser.AUTO, parent: el, backgroundColor: '#c9dcae', disableContextMenu: true, audio: { noAudio: true },
+      scale: { mode: Phaser.Scale.NONE, width: s0.w, height: s0.h, zoom: 1 / dpr }, render: { antialias: true, powerPreference: 'high-performance' },
     });
-    game.scene.add('game', scene, true, { store }); sceneRef.current = scene;
-    return () => { sceneRef.current = null; game.destroy(true); };
-  }, [store]);
+    scene.events.once('create', () => { sceneRef.current = scene; store.publish(); });
+    game.scene.add('game', scene, true, { store });
+    const ro = new ResizeObserver(() => { const s = size(); game.scale.resize(s.w, s.h); });
+    ro.observe(el);
+    return () => { ro.disconnect(); sceneRef.current = null; game.destroy(true); };
+  }, [store, hiDpi]);
   const ev = store.world.event, hint = store.hint, view = sceneRef.current?.view();
   const offscreen = !!hint && (!hint.anchor || !view || hint.anchor.x < view.x || hint.anchor.x > view.x + view.w || hint.anchor.y < view.y || hint.anchor.y > view.y + view.h);
   return (
@@ -59,7 +65,7 @@ export function Stage() {
           <span>{hint.text}</span>
           {hint.action === 'goals' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.setPanel('goals'); }}>Open Goals</Button>
             : hint.action === 'world' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.openWorld(); }}>World map</Button>
-            : hint.anchor ? <Button size="small" appearance="primary" onClick={() => sceneRef.current?.lookAt(hint.anchor!.x, hint.anchor!.y, Math.max(.7, sceneRef.current.cameras.main.zoom))}>Show me</Button> : null}
+            : hint.anchor ? <Button size="small" appearance="primary" onClick={() => sceneRef.current?.lookAt(hint.anchor!.x, hint.anchor!.y, Math.max(.7, sceneRef.current.cssZoom()) * sceneRef.current.dpr)}>Show me</Button> : null}
           <button className="x" aria-label="Dismiss hint" onClick={() => store.dismissHint()}><Icon n="close" size={16} /></button>
         </div>)}
       <Minimap />
