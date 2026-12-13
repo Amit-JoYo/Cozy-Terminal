@@ -6,6 +6,7 @@ import type { PlaneKind } from './stats';
 /* Stand geometry is defined for a top-side stand and point-mirrored around the pier centre line for bottom stands. */
 export const P = (l: Layout, g: Stand, dx: number, dy: number): Pt => { const s = g.top ? 1 : -1; return { x: g.gx + s * dx, y: l.PC + s * dy }; };
 const sc = (g: Stand) => (g as { scale?: number }).scale ?? 1;
+const HOLD_MAX = 6, GHOST_T = 5;
 export const my = (l: Layout, g: Stand, y: number) => g.top ? y : l.H - y;
 export const standC = (l: Layout, g: Stand) => P(l, g, 0, -(120 + 70 * sc(g)));   // aircraft centre, nose toward the pier
 /** Cabin door and bridge end move with the size of the parked aircraft: a bigger plane's nose reaches further toward the pier. */
@@ -64,12 +65,16 @@ export function stepPlanes(planes: Plane[], dt: number) {
     const segV = pa.pts[i].v || 120, nextV = i + 1 < pa.pts.length ? (pa.pts[i + 1].v || 120) : (pa.free ? segV : 0);
     let tgt = Math.min(segV, Math.sqrt(nextV * nextV + 2 * ACC * Math.max(0, pa.seg[i] - pl.s)));
     const mv = pl.rev ? pl.hdg + Math.PI : pl.hdg, hx = Math.sin(mv), hy = -Math.cos(mv);
-    if (pl.alt < .2) for (const o of planes) {
+    let held = false;
+    if (pl.alt < .2 && !(pl.ghost! > 0)) for (const o of planes) {
       if (o === pl || o.alt > .2) continue;
       const d = dist(o, pl); if (d > 185 || d < 1) continue;
       const ahead = ((o.x - pl.x) * hx + (o.y - pl.y) * hy) / d, omv = o.rev ? o.hdg + Math.PI : o.hdg;
-      if (ahead > .8 && (Math.cos(omv - mv) > .3 || !o.moving || o.v < 60)) tgt = Math.min(tgt, d < 165 ? 0 : o.v);
+      if (ahead > .8 && (Math.cos(omv - mv) > .3 || !o.moving || o.v < 60)) { tgt = Math.min(tgt, d < 165 ? 0 : o.v); if (d < 165) held = true; }
     }
+    // Two aircraft can hold for each other forever (head-on, or in a ring of queues). A plane held for too long ignores traffic until it is clear.
+    if (pl.ghost! > 0) pl.ghost! -= dt;
+    else if (held && pl.v < 1) { pl.hold = (pl.hold ?? 0) + dt; if (pl.hold > HOLD_MAX) { pl.ghost = GHOST_T; pl.hold = 0; } } else pl.hold = 0;
     pl.v = pl.v < tgt ? Math.min(tgt, pl.v + ACC * dt) : tgt;
     if (tgt > 0) pl.v = Math.max(pl.v, 6);
     pl.s = Math.min(pa.len, pl.s + pl.v * dt);

@@ -15,6 +15,6 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'third', name: 'Alpine adventure', desc: 'Unlock Summit Alpine', reward: 60000, test: s => ap(s, 'summit')?.unlocked },
   { id: 'fourth', name: 'Hub master', desc: 'Unlock Sunport Grand Hub', reward: 500000, test: s => ap(s, 'sunport')?.unlocked },
   { id: 'five', name: 'Globe trotter', desc: 'Own five airports', reward: 2000000, test: s => Object.values(s.airports).filter(a => a.unlocked).length >= 5 },
-  { id: 'world', name: 'World tour', desc: 'Own every airport on the map', reward: 400000000, test: s => Object.values(s.airports).every(a => a.unlocked) },
+  { id: 'world', name: 'World tour', desc: 'Own every airport on the map', reward: 100000000, test: s => Object.values(s.airports).every(a => a.unlocked) },
   { id: 'happy', name: 'Happy travellers', desc: 'Reach 98% satisfaction at any airport', reward: 800, test: s => Object.values(s.airports).some(a => a.unlocked && a.sat >= 98 && a.pax > 50) },
 ];

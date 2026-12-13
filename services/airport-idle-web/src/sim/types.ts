@@ -22,7 +22,7 @@ export interface PathPt extends Pt { v?: number; a?: number }
 export interface Path { pts: PathPt[]; seg: number[]; len: number; free?: boolean }
 export interface Plane {
   col: string; v: number; hdg: number; alt: number; x: number; y: number;
-  kind: PlaneKind; pa: Path; s: number; rev: boolean; moving: boolean; dead?: boolean; done: ((pl: Plane) => void) | null;
+  kind: PlaneKind; pa: Path; s: number; rev: boolean; moving: boolean; hold?: number; ghost?: number; dead?: boolean; done: ((pl: Plane) => void) | null;
 }
 export type GateState = 'away' | 'arriving' | 'boarding' | 'closing' | 'pushback' | 'deplane';
 export interface Gate extends Stand {
