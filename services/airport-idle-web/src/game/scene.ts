@@ -22,7 +22,8 @@ export class GameScene extends Phaser.Scene {
   /** Backing-store scale: the canvas is dpr times larger than its CSS size, so camera zoom and pixel sizes are in device pixels. */
   dpr = 1; private lowT = 0; private shade!: Phaser.GameObjects.Rectangle; private tiles: Phaser.GameObjects.Image[] = []; private tileKeys: string[] = []; night = 0;
   constructor() { super('game'); }
-  init(d: { store: GameStore }) { this.store = d.store; }
+  private onReady: (() => void) | null = null;
+  init(d: { store: GameStore; onReady?: () => void }) { this.store = d.store; this.onReady = d.onReady ?? null; }
 
   create() {
     this.dyn = new Renderer(this, this.store);
@@ -37,6 +38,7 @@ export class GameScene extends Phaser.Scene {
     this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.zoomAt(this.cameras.main.zoom * Math.pow(1.0015, -dy), p.x, p.y));
     this.scale.on('resize', () => this.clampCam());
     this.rebuild(); this.goView('terminal');
+    this.onReady?.();
   }
 
   private get lay(): Layout { return this.store.world.lay; }

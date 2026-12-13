@@ -40,8 +40,7 @@ export function Stage() {
       type: Phaser.AUTO, parent: el, backgroundColor: '#c9dcae', disableContextMenu: true, audio: { noAudio: true },
       scale: { mode: Phaser.Scale.NONE, width: s0.w, height: s0.h, zoom: 1 / dpr }, render: { antialias: true, powerPreference: 'high-performance' },
     });
-    scene.events.once('create', () => { sceneRef.current = scene; store.publish(); });
-    game.scene.add('game', scene, true, { store });
+    game.scene.add('game', scene, true, { store, onReady: () => { sceneRef.current = scene; store.publish(); } });
     const ro = new ResizeObserver(() => { const s = size(); game.scale.resize(s.w, s.h); });
     ro.observe(el);
     return () => { ro.disconnect(); sceneRef.current = null; game.destroy(true); };

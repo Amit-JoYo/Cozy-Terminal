@@ -4,6 +4,7 @@ import type { GameStore, PanelName } from './state/store';
 
 import { BuildPanel } from './ui/BuildPanel';
 import { GoalsPanel } from './ui/GoalsPanel';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { Header } from './ui/Header';
 import { SettingsPanel } from './ui/SettingsPanel';
 
@@ -53,7 +54,7 @@ function Shell() {
     <div className={`app ${mobile ? 'mobile' : 'desktop'} ${mobile && store.sheetOpen ? 'sheeted' : ''}`}>
       <Header />
       <main>
-        <Suspense fallback={<div className="stage"><Loading text="Loading the airport..." /></div>}><Stage /></Suspense>
+        <ErrorBoundary label="airport view"><Suspense fallback={<div className="stage"><Loading text="Loading the airport..." /></div>}><Stage /></Suspense></ErrorBoundary>
         {!mobile && <aside className="side">{nav}<div className="scroll"><PanelContent name={store.panel} /></div></aside>}
         {mobile && store.sheetOpen && (
           <section className="sheet" aria-label={store.panel}>
@@ -61,7 +62,7 @@ function Shell() {
             <div className="scroll"><PanelContent name={store.panel} /></div>
           </section>
         )}
-        {store.worldOpen && <Suspense fallback={<div className="worldmap"><Loading text="Opening the world map..." /></div>}><WorldMap /></Suspense>}
+        {store.worldOpen && <ErrorBoundary label="world map"><Suspense fallback={<div className="worldmap"><Loading text="Opening the world map..." /></div>}><WorldMap /></Suspense></ErrorBoundary>}
       </main>
       {mobile && nav}
     </div>
@@ -69,5 +70,5 @@ function Shell() {
 }
 
 export function App({ store }: { store: GameStore }) {
-  return <FluentProvider theme={theme} className="fluent-root"><StoreCtx.Provider value={store}><Shell /></StoreCtx.Provider></FluentProvider>;
+  return <ErrorBoundary><FluentProvider theme={theme} className="fluent-root"><StoreCtx.Provider value={store}><Shell /></StoreCtx.Provider></FluentProvider></ErrorBoundary>;
 }
