@@ -138,7 +138,18 @@ export class World {
       if (!donor) continue;
       const p = donor.q.pop()!; idle.q.push(p); p.pool = idle;
     }
-  }  private afterCheck(p: Pax, fee: number) { this.pay(fee, 'check', p.x, p.y - 8); this.joinSec(p); }
+  }  /** After check-in, walk around the desks or kiosks (never through them) before joining the security line. */
+  private afterCheck(p: Pax, fee: number) {
+    this.pay(fee, 'check', p.x, p.y - 8);
+    const l = this.lay, srv = p.srv, j = p.j * .6;
+    if (p.pool?.kind === 'kiosk' && srv) {
+      const x = srv.x + 26, up = l.kioskY - 32;                         // the gap between two kiosks, then along the wall side
+      this.walk(p, [{ x, y: srv.spot.y + 2 }, { x, y: up + j }, { x: l.chkX - 60, y: up + j }], this.joinSec);
+    } else if (srv) {
+      const d0 = l.deskY[0] - 40, d1 = l.deskY[l.deskY.length - 1] + 40, north = srv.y - d0 <= d1 - srv.y, ey = north ? d0 - 16 : d1 + 16;
+      this.walk(p, [{ x: l.chkX - 7, y: srv.y + (north ? -12 : 12) }, { x: l.chkX - 7, y: ey + j }, { x: l.chkX + 48, y: ey + j }], this.joinSec);   // out by the nearer end of the desk island
+    } else this.joinSec(p);
+  }
   joinSec = (p: Pax) => { this.enqueue(p, this.pri && p.vip && this.pri.q.length < 8 ? this.pri : this.sec); };
   private afterScan(p: Pax, s: Srv, fee: number) {
     this.pay(fee, 'sec', p.x, p.y - 8); if (fee === this.st.feePri) this.hooks.track('priority');
