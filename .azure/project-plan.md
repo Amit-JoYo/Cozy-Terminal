@@ -184,6 +184,10 @@ Round 4 decision: a second currency, diamonds, earned only by playing (daily cha
 
 ---
 
+Round 5 decision: balance and depth. Airports differ in build slots and arrival channels; each station has Speed and Instant tracks up to level 50; arrival channels (taxi, minibus, bus, train, connecting flight) replace automatic demand growth and each has Frequency and Size tracks; Larger Aircraft upgrades change the aircraft model that arrives (regional, narrow-body, wide-body).
+
+---
+
 ## 9. Next Steps
 
 1. Run **azure-project-scaffold** to execute this plan

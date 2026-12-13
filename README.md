@@ -33,6 +33,8 @@ npm run build    # type check and production build in services/airport-idle-web/
 - Aircraft upgrades: larger planes, cabin service, inflight food, business and first class.
 - Offline earnings: each airport's last coins per minute times the time away (up to 12 hours).
 - Random events per airport: storms, rush hours and staff breaks.
+- Each airport differs in desks, lanes, gates, shops and which arrival channels it supports. Every station has two 50-level tracks: Speed (-4% service time per level) and Instant (+1% chance per level, capped at 50%, to finish at once).
+- Arrivals are the demand lever: taxis from the start, then minibuses, buses, trains and connecting flights, each with Frequency and Size upgrade tracks. Larger Aircraft upgrades bring regional, narrow-body and wide-body planes.
 - On-map hints teach the game as you play: a short guided tour, then bubbles that point at long lines, new unlocks and events. Each hint shows once.
 - Daily challenges (three a day, sized to your income, with a streak bonus) and one-time airport trials pay diamonds. Diamonds buy special upgrades: income, shop and priority boosts, patience, lucky fares, offline earnings, 8x speed, an automatic Airport Manager, plus Time Warp and Double Income.
 - The World map is where the empire grows: eight airports on an unlock tree, each with its own biome, size and challenge.

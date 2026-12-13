@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { AIRPORTS, CHAN_IDS, UPGRADES, maxLevel, upCost, upgradesFor } from '../src/sim/config';
+import { PLANE_SCALE, derive, planeKind } from '../src/sim/stats';
+import { doorPt, standC } from '../src/sim/planes';
+import { World } from '../src/sim/world';
+import type { Hooks } from '../src/sim/world';
+import { freshAirport } from '../src/state/save';
+import { GameStore } from '../src/state/store';
+import { mulberry32 } from '../src/sim/util';
+
+const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } } as unknown as Storage; };
+function mk(idx: number, up: Record<string, number>, seed = 3) {
+  const ap = freshAirport(true); ap.up = { ...up }; const hooks: Hooks = { earn() {}, served() {}, toast() {}, sfx() {}, dayEnd() {}, track() {} };
+  return new World(AIRPORTS[idx], ap, hooks, mulberry32(seed));
+}
+const run = (w: World, secs: number, each?: () => void) => { for (let i = 0; i < secs * 20; i++) { w.step(.05); each?.(); } };
+
+describe('50-level speed and instant tracks', () => {
+  const tracks = [['speedc', 'chkQuick'], ['scan', 'secQuick'], ['shopSpeed', 'shopQuick'], ['board', 'boardQuick']];
+  it('every station has both tracks, each 50 levels', () => {
+    for (const [a, b] of tracks) { expect(UPGRADES.find(u => u.id === a)!.max).toBe(50); expect(UPGRADES.find(u => u.id === b)!.max).toBe(50); }
+  });
+  it('speed shortens service steadily and instant caps at 50%', () => {
+    const base = derive({}, AIRPORTS[0]), top = derive({ speedc: 50, chkQuick: 50 }, AIRPORTS[0]);
+    expect(top.checkT / base.checkT).toBeCloseTo(Math.pow(.96, 50), 3); expect(top.checkT / base.checkT).toBeGreaterThan(.1);
+    expect(derive({ chkQuick: 10 }, AIRPORTS[0]).inst.chk).toBeCloseTo(.1); expect(top.inst.chk).toBe(.5);
+  });
+  it('instant service finishes some customers at once and speeds up the line', () => {
+    const done = (up: Record<string, number>) => { const w = mk(0, { desk: 1, lane: 1, ...up }); let served = 0; const h = w.hooks; w.hooks = { ...h, served() { served++; } }; run(w, 500); return served; };
+    expect(done({ chkQuick: 40, secQuick: 40, speedc: 15, scan: 15 })).toBeGreaterThan(done({}));
+  });
+  it('costs stay finite over 50 levels and grow', () => {
+    const u = UPGRADES.find(x => x.id === 'speedc')!;
+    expect(upCost(u, 49, AIRPORTS[0])).toBeGreaterThan(upCost(u, 0, AIRPORTS[0]) * 100); expect(Number.isFinite(upCost(u, 49, AIRPORTS[7]))).toBe(true);
+  });
+});
+
+describe('aircraft sizes', () => {
+  it('maps cabin rows to regional, narrow and wide bodies', () => {
+    expect(planeKind(3)).toBe('regional'); expect(planeKind(4)).toBe('regional'); expect(planeKind(5)).toBe('narrow'); expect(planeKind(7)).toBe('narrow'); expect(planeKind(8)).toBe('wide');
+    expect(PLANE_SCALE.wide).toBeGreaterThan(PLANE_SCALE.narrow); expect(PLANE_SCALE.regional).toBeLessThan(PLANE_SCALE.narrow);
+  });
+  it('a bigger aircraft arrives after Larger Aircraft upgrades and still parks nose-in at the same point', () => {
+    const noseOf = (rows: number) => {
+      const w = mk(0, { rows, gate: 0 }); let kind = '', nose = 0, seen = 0;
+      run(w, 120, () => { const g = w.gates[0]; if (g.plane && !g.plane.moving && g.state === 'boarding' && !seen++) { kind = g.plane.kind; nose = g.plane.y + 70 * PLANE_SCALE[g.plane.kind]; } });
+      return { kind, nose, cap: w.st.cap };
+    };
+    const a = noseOf(0), b = noseOf(2), c = noseOf(6);
+    expect([a.kind, b.kind, c.kind]).toEqual(['regional', 'narrow', 'wide']); expect(c.cap).toBeGreaterThan(a.cap);
+    expect(Math.abs(a.nose - c.nose)).toBeLessThan(6);
+  });
+  it('moves the cabin door with the aircraft', () => {
+    const lay = mk(0, {}).lay, s = lay.stands[0];
+    const small = { ...s, scale: .8 }, big = { ...s, scale: 1.22 };
+    expect(standC(lay, big).y).toBeLessThan(standC(lay, small).y); expect(Math.abs(doorPt(lay, big).y - doorPt(lay, small).y)).toBeLessThan(40);
+  });
+});
+
+describe('arrival channels', () => {
+  it('start with taxis only and unlock the rest in order', () => {
+    const base = derive({}, AIRPORTS[0]);
+    expect(base.arr.taxi.on).toBe(true); expect(CHAN_IDS.filter(c => c !== 'taxi').every(c => !base.arr[c].on)).toBe(true);
+    const all = derive({ van: 1, bus: 1, train: 1, transfer: 1 }, AIRPORTS[0]);
+    expect(CHAN_IDS.every(c => all.arr[c].on)).toBe(true);
+  });
+  it('frequency and size levels shorten the wait and grow the groups', () => {
+    const a = derive({ van: 1 }, AIRPORTS[0]), b = derive({ van: 1, vanRate: 10, vanSize: 10 }, AIRPORTS[0]);
+    expect(b.arr.van.every).toBeLessThan(a.arr.van.every * .6); expect(b.arr.van.size).toBeGreaterThan(a.arr.van.size * 1.5);
+  });
+  it('only taxis arrive until a channel is built, and each channel brings its own groups', () => {
+    const only = mk(0, {}); const types = new Set<string>(); run(only, 400, () => only.vehicles.forEach(v => types.add(v.type)));
+    expect([...types].every(t => t === 'taxi' || t === 'car')).toBe(true); expect(only.trains).toHaveLength(0);
+    const rich = mk(0, { van: 1, bus: 1, train: 1 }); const seen = new Set<string>(); let trainSeen = false;
+    run(rich, 900, () => { rich.vehicles.forEach(v => seen.add(v.type)); if (rich.trains.length) trainSeen = true; });
+    expect(seen.has('van')).toBe(true); expect(seen.has('bus')).toBe(true); expect(trainSeen).toBe(true);
+  });
+  it('a train stops at the platform, unloads its whole party into check-in and leaves', () => {
+    const w = mk(0, { train: 1, desk: 2 }); let parked = 0, max = 0, unloaded = false;
+    run(w, 600, () => { for (const t of w.trains) { if (t.state === 'unload') { parked++; max = Math.max(max, t.n); } if (t.state === 'unload' && t.k === 0) unloaded = true; } });
+    expect(parked).toBeGreaterThan(0); expect(max).toBeGreaterThanOrEqual(15); expect(unloaded).toBe(true);
+    expect(w.trains.length).toBeLessThanOrEqual(1);
+  });
+  it('airports without a train or bus never offer them', () => {
+    const lagoon = AIRPORTS.find(a => a.id === 'lagoon')!, frost = AIRPORTS.find(a => a.id === 'frostgate')!;
+    expect(upgradesFor(lagoon).some(u => u.chan === 'train')).toBe(false); expect(upgradesFor(frost).some(u => u.chan === 'bus')).toBe(false);
+    expect(derive({ train: 1 }, lagoon).arr.train.on).toBe(false);
+  });
+  it('airports differ in what they can build', () => {
+    const sig = AIRPORTS.map(a => `${a.slots.desks}-${a.slots.lanes}-${a.slots.gates}-${a.slots.shopsPerRow}`);
+    expect(new Set(sig).size).toBeGreaterThan(AIRPORTS.length - 2);
+    expect(AIRPORTS.find(a => a.id === 'summit')!.slots.lanes).toBeGreaterThan(AIRPORTS.find(a => a.id === 'lagoon')!.slots.lanes);
+    for (const a of AIRPORTS) for (const u of upgradesFor(a)) expect(maxLevel(u, a), `${a.id}:${u.id}`).toBeGreaterThan(0);
+  });
+  it('channel upgrades wait for their channel to be built', () => {
+    const g = new GameStore(mem()); g.save.coins = 1e9; g.save.airports.pinewood.pax = 2000;
+    expect(g.upgradeState('vanRate').locked).toBe(true); expect(g.upgradeState('vanRate').need).toBe('Minibus Service');
+    expect(g.buy('vanRate')).toBe(false); expect(g.buy('van')).toBe(true); expect(g.buy('vanRate')).toBe(true);
+  });
+  it('connecting flights obey the connection frequency and size', () => {
+    const count = (up: Record<string, number>) => { const w = mk(0, { transfer: 1, ...up }); let flights = 0, prev = 'away'; run(w, 600, () => { const s = w.arrival!.state; if (s === 'deplane' && prev !== 'deplane') flights++; prev = s; }); return flights; };
+    expect(count({ xferRate: 12 })).toBeGreaterThan(count({}));
+  });
+});

@@ -48,6 +48,8 @@ export function pickHint(s: GameStore): Hint | null {
   if (!has('priority') && !w.pri && w.level >= 2 && canBuy(s, 'priority')) return { id: 'priority', anchor: { x: l.laneX + 52, y: l.priY }, dur: 9, text: 'Priority Lane: about 15% of passengers use a fast lane that pays a premium fee.' };
   const ts = l.stands.find(x => x.transfer)!;
   if (!has('transfer') && !w.arrival && w.level >= 3 && canBuy(s, 'transfer')) return { id: 'transfer', anchor: standC(l, ts), dur: 9, text: 'Transfer Hub: connecting flights bring passengers who shop more, but still go through security.' };
+  const quiet = cq < 2 && w.sec.q.length < 2 && w.gates.every(g => g.hall.length < 4);
+  if (!has('arrivals') && quiet && w.ap.pax >= 40 && canBuy(s, 'taxiRate')) return { id: 'arrivals', anchor: { x: l.road.curb + 40, y: l.bays[2] }, dur: 10, text: 'Lines are short, so passengers are the limit. Open Build > Arrivals for more taxis, minibuses, buses and trains.' };
   if (!has('goals') && w.level >= 2) return { id: 'goals', anchor: null, dur: 14, action: 'goals', text: 'New: daily challenges and airport trials pay diamonds. Spend them on special upgrades in Goals.' };
   if (!has('spend') && s.save.gems >= Math.min(...PERKS.filter(p => p.kind === 'perk').map(p => p.base))) return { id: 'spend', anchor: null, dur: 12, action: 'goals', text: 'You have enough diamonds for a special upgrade! Open the Goals tab, then Diamond shop.' };
   if (!has('world') && s.hasAffordableAirport()) return { id: 'world', anchor: null, dur: 12, action: 'world', text: 'A new airport is for sale! Open the World map to buy it and grow your network.' };

@@ -3,12 +3,12 @@ import type { GameStore } from '../state/store';
 import type { Gate, Pax, Vehicle } from '../sim/types';
 import type { Station } from '../sim/config';
 import { clamp, fmtShort } from '../sim/util';
-import { P, rotPt } from '../sim/planes';
-import { SS, bridgeCabTex, deskTex, gseTex, kioskTex, laneTex, personTex, shopTex, vehicleTex } from './sprites';
+import { P, bridgeEnd, rotPt } from '../sim/planes';
+import { SS, trainTex, bridgeCabTex, deskTex, gseTex, kioskTex, laneTex, personTex, shopTex, vehicleTex } from './sprites';
 
 export interface Hot { x: number; y: number; w: number; h: number; tab: string }
 const C = (h: string) => parseInt(h.slice(1), 16);
-const PRICE_TAB: Record<string, string> = { desk: 'Check-in', kiosk: 'Check-in', lane: 'Security', priority: 'Security', gate: 'Gates', transfer: 'Flights' };
+const PRICE_TAB: Record<string, string> = { desk: 'Check-in', kiosk: 'Check-in', lane: 'Security', priority: 'Security', gate: 'Gates', transfer: 'Arrivals', van: 'Arrivals', bus: 'Arrivals', train: 'Arrivals' };
 
 /** Small pool of Phaser Text objects so labels are cheap to update every frame. */
 class Labels {
@@ -81,7 +81,7 @@ export class Renderer {
     const inV = (o: { x: number; y: number }) => o.x > view.x - 90 && o.x < view.x + view.w + 90 && o.y > view.y - 90 && o.y < view.y + view.h + 90;
     for (const g of [this.gSt, this.gGate, this.gMob, this.gTop]) g.clear();
     this.hot = []; this.mid = zoom < .55; this.far = zoom < .35;
-    this.stations(t, k); this.gates(k);
+    this.stations(t, k); this.gates(k); this.trainsDraw(k);
     for (const v of w.vehicles) if (inV(v)) this.vehicle(v);
     const pat = w.st.patience, seen = new Set<number>();
     for (const p of w.pax) if (inV(p)) { this.pax(p, pat); seen.add(p.id); }
@@ -90,6 +90,12 @@ export class Renderer {
     if (!this.store.settings.reduced) w.floaters.forEach((f, i) => this.labels.put('f' + i, f.txt, f.x, f.y, { size: 14 * Math.min(k, 1.6), color: f.col, alpha: clamp(f.life, 0, 1) }));
     this.hintBubble(view, zoom, t);
     this.labels.end(); this.sp.end();
+  }
+
+  private trainsDraw(k: number) {
+    const { world: w } = this.store, l = w.lay;
+    for (const [i, tr] of w.trains.entries()) this.sp.put('train' + i, trainTex(this.scene), tr.x, l.rail.y, { depth: 3.6 });
+    if (!w.st.arr.train.on && !w.def.noArr?.includes('train')) this.ghost('gtrain', l.rail.stopX - 205, l.rail.y + 24, 410, 26, 'Train Station', this.price('train'), 'train', k);
   }
 
   /** Speech bubble with a pulsing ring that points at the thing the current hint is about. */
@@ -153,12 +159,12 @@ export class Renderer {
 
   private stand(g: Gate, open: boolean) {
     const { world: w } = this.store, l = w.lay, gg = this.gGate, r0 = rotPt(l, g), docked = g.plane && !g.plane.moving;
-    const e0 = P(l, g, 46, -132), e1 = P(l, g, 22, -153), f = docked ? g.br : 0, e = { x: e0.x + (e1.x - e0.x) * f, y: e0.y + (e1.y - e0.y) * f };
+    const e0 = P(l, g, 46, -132), e1 = bridgeEnd(l, g), f = docked ? g.br : 0, e = { x: e0.x + (e1.x - e0.x) * f, y: e0.y + (e1.y - e0.y) * f };
     if (docked && open) {
-      const rot = g.top ? 0 : Math.PI, a = P(l, g, -26, -232), id = 'e' + g.name;
+      const rot = g.top ? 0 : Math.PI, sk = g.scale, cy = -(120 + 70 * sk), a = P(l, g, -26 * sk, cy - 42), id = 'e' + g.name;
       this.sp.put(id + 'l', gseTex(this.scene, 'loader'), a.x, a.y, { rot: rot + .5, depth: 4.1 });
-      for (let q = 0; q < 3; q++) { const c = P(l, g, -48 - q * 20, -262); this.sp.put(id + 'c' + q, gseTex(this.scene, 'cart'), c.x, c.y, { rot, depth: 4.1 }); }
-      const fu = P(l, g, 78, -196); this.sp.put(id + 'f', gseTex(this.scene, 'fuel'), fu.x, fu.y, { rot, depth: 4.1 });
+      for (let q = 0; q < 3; q++) { const c = P(l, g, -(48 + q * 20) * sk, cy - 72); this.sp.put(id + 'c' + q, gseTex(this.scene, 'cart'), c.x, c.y, { rot, depth: 4.1 }); }
+      const fu = P(l, g, 84 * sk, cy - 6); this.sp.put(id + 'f', gseTex(this.scene, 'fuel'), fu.x, fu.y, { rot, depth: 4.1 });
     }
     gg.lineStyle(15, 0x8f9ca3, 1); gg.lineBetween(r0.x, r0.y, e.x, e.y); gg.lineStyle(11, 0xc3ccd1, 1); gg.lineBetween(r0.x, r0.y, e.x, e.y);
     gg.lineStyle(2, 0x6f7c83, .6); gg.lineBetween(r0.x, r0.y - 4, e.x, e.y - 4);

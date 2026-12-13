@@ -195,6 +195,18 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
     const r0 = rotPt(l, s); g.fillStyle = '#7f8c93'; g.beginPath(); g.arc(r0.x, r0.y, 10, 0, 7); g.fill();
   }
 
+  // railway above the terminal, with a platform where the train stops
+  if (!def.noArr?.includes('train')) {
+    const ry = l.rail.y, sx = l.rail.stopX;
+    g.fillStyle = '#9a8f7c'; g.fillRect(0, ry - 16, W, 32);
+    g.fillStyle = '#6d5f49'; for (let x = 0; x < W; x += 12) g.fillRect(x, ry - 14, 4, 28);
+    line(g, [[0, ry - 7], [W, ry - 7]], 3, '#c9ced1'); line(g, [[0, ry + 7], [W, ry + 7]], 3, '#c9ced1');
+    g.fillStyle = 'rgba(0,0,0,.14)'; rr(g, sx - 215, ry + 22, 440, 34, 6); g.fill();
+    g.fillStyle = '#d8d2c4'; rr(g, sx - 220, ry + 20, 440, 32, 6); g.fill(); g.fillStyle = '#e9e4d6'; g.fillRect(sx - 214, ry + 24, 428, 4);
+    g.fillStyle = '#1F7A8C'; rr(g, sx - 90, ry + 36, 180, 12, 4); g.fill(); txt(g, 'TRAIN STATION', sx, ry + 46, '#fff', 9, 'center', 800);
+    g.fillStyle = '#c9d1d6'; for (let x = sx - 200; x < sx + 210; x += 70) g.fillRect(x, ry + 24, 4, 4);
+    g.fillStyle = '#c8472f'; g.fillRect(8, ry - 18, 26, 4); g.fillStyle = '#e9e9e2'; for (let x = 238; x < 372; x += 14) g.fillRect(x, ry - 16, 6, 32);
+  }
   // signs and decor
   sign(g, 620, 336, 'CHECK-IN'); sign(g, 965, 336, 'SECURITY'); sign(g, 1110 + (term.x1 - 1110) / 2, PC - 230, 'SHOPS & DINING'); sign(g, term.x1 + 50, 625, `GATES B1-B${def.slots.gates}  >>`);
   g.fillStyle = '#1F7A8C'; rr(g, 386, 700, 18, 100, 4); g.fill();
@@ -206,7 +218,7 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
   txt(g, 'TOWER', T.inX - 30, 1446, '#5b6a73', 11, 'center', 800); txt(g, 'PARKING', 115, 1440, '#5b6a73', 13, 'center', 900);
   for (let i = 0; i < 70 + W / 60; i++) {
     const x = srand() * W, y = srand() * H;
-    if ((x > 200 && x < 420) || (x > 410 && x < term.x1 + 10 && y > 130 && y < 1190) || (x > term.x1 - 10 && x < T.rx + 80 && y > 20 && y < 1330) || (x < 215 && y > 100 && y < 1420)) continue;
+    if (Math.abs(y - l.rail.y) < 40 || (x > 200 && x < 420) || (x > 410 && x < term.x1 + 10 && y > 130 && y < 1190) || (x > term.x1 - 10 && x < T.rx + 80 && y > 20 && y < 1330) || (x < 215 && y > 100 && y < 1420)) continue;
     decor(g, def.biome, x, y, 10 + srand() * 10, srand());
   }
   return cv;

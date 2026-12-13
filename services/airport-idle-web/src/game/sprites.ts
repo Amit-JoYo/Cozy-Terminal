@@ -125,3 +125,19 @@ export const bridgeCabTex = (s: Phaser.Scene) => makeTex(s, 'g_cab', 26, 26, c =
   c.translate(3, 3); c.fillStyle = 'rgba(0,0,0,.2)'; rr(c, 2, 2, 18, 18, 4); c.fill();
   c.fillStyle = '#8f9ca3'; rr(c, 0, 0, 18, 18, 4); c.fill(); c.fillStyle = '#c3ccd1'; rr(c, 2, 2, 14, 8, 2); c.fill(); c.fillStyle = '#4d5a63'; rr(c, 4, 12, 10, 4, 1), c.fill();
 });
+
+/* ----- train: 420 long, locomotive at the left (the direction of travel), seen from above ----- */
+export const TRAIN_LEN = 420;
+export const trainTex = (s: Phaser.Scene) => makeTex(s, 'g_train', TRAIN_LEN + 12, 52, c => {
+  c.translate(6, 6);
+  const car = (x: number, w: number, loco: boolean) => {
+    c.fillStyle = 'rgba(0,0,0,.2)'; rr(c, x + 3, 4, w, 36, 8); c.fill();
+    const g = c.createLinearGradient(0, 0, 0, 38); g.addColorStop(0, loco ? '#d9822b' : '#f3f5f6'); g.addColorStop(1, loco ? '#a85f17' : '#c9d1d6');
+    c.fillStyle = g; rr(c, x, 0, w, 38, loco ? 14 : 6); c.fill(); c.strokeStyle = '#7d8a93'; c.lineWidth = 1.2; c.stroke();
+    c.fillStyle = loco ? '#35505e' : '#1F7A8C'; c.fillRect(x + (loco ? 16 : 4), 14, w - (loco ? 22 : 8), 4);
+    c.fillStyle = '#9ec6d0'; for (let i = 0; i < Math.floor((w - 20) / 22); i++) { rr(c, x + 14 + i * 22, 22, 14, 10, 2); c.fill(); }
+    c.fillStyle = '#c8472f'; c.fillRect(x + w / 2 - 2, 0, 4, 3);
+  };
+  car(0, 82, true); for (let i = 0; i < 3; i++) car(86 + i * 112, 108, false);
+});
+export const platformTex = (s: Phaser.Scene) => makeTex(s, 'st_train_ghost', 8, 8, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 8, 8); });

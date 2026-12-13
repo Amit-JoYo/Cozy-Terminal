@@ -28,7 +28,7 @@ describe('on-map hints', () => {
   it('announces a storm and the world map', () => {
     const g = new GameStore(mem()); g.save.hints.push(...TOUR, 'buy');
     g.world.event = { kind: 'storm', t: 20, dur: 25 }; expect(pickHint(g)?.id).toBe('storm');
-    g.world.event = null; g.save.hints.push('shops', 'priority', 'transfer', 'goals'); g.save.airports.pinewood.pax = 400; g.save.coins = 1e6; expect(pickHint(g)?.action).toBe('world');
+    g.world.event = null; g.save.hints.push('shops', 'priority', 'transfer', 'goals', 'arrivals'); g.save.airports.pinewood.pax = 400; g.save.coins = 1e6; expect(pickHint(g)?.action).toBe('world');
   });
   it('skips the tour for existing players', () => {
     const s = freshSave(); const raw = JSON.parse(JSON.stringify(s)); delete raw.hints; raw.lifePax = 500;

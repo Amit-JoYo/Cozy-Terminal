@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Badge, Button, ProgressBar } from '@fluentui/react-components';
+import { CHANNELS } from '../sim/config';
 import { Icon } from './icons';
 import { useStore } from './hooks';
 import { CAB_H, CAB_W, drawCabin } from '../game/cabin';
@@ -55,6 +56,7 @@ export function StatusPanel() {
       <div className="tip"><Icon n="star" size={18} /><span>{tip}</span></div>
       <div className="row between small"><span>Terminal level <b>{lvl}</b></span><span className="muted">{Math.round(into * 100)}% to level {termLevel(ap.pax, store.def) + 1}</span></div>
       <ProgressBar value={into} thickness="large" />
+      <small className="muted">Arrivals: {(['taxi', 'van', 'bus', 'train', 'xfer'] as const).filter(c => st.arr[c].on).map(c => `${CHANNELS[c].name} every ${Math.round(st.arr[c].every)}s`).join(' · ')}</small>
       <div className="stations">
         <Station icon="desk" name="Check-in" line={`${w.chk.srv.length} desk${w.chk.srv.length > 1 ? 's' : ''}${w.kiosks.length ? ` + ${w.kiosks.length} kiosk${w.kiosks.length > 1 ? 's' : ''}` : ''} · ${cq} in line · ${Math.round(cr)}/min`} per={cq / nC} bar={12} status={sC} earned={ap.byStation.check} />
         <Station icon="shield" name="Security" line={`One shared line → ${w.sec.srv.length} lane${w.sec.srv.length > 1 ? 's' : ''}${w.pri ? ' + priority' : ''} · ${sq} in line · ${Math.round(sr)}/min`} per={sq / nL} bar={12} status={sS} earned={ap.byStation.sec} />

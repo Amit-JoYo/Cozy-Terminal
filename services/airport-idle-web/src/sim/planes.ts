@@ -5,12 +5,12 @@ import type { PlaneKind } from './stats';
 
 /* Stand geometry is defined for a top-side stand and point-mirrored around the pier centre line for bottom stands. */
 export const P = (l: Layout, g: Stand, dx: number, dy: number): Pt => { const s = g.top ? 1 : -1; return { x: g.gx + s * dx, y: l.PC + s * dy }; };
-export const my = (l: Layout, g: Stand, y: number) => g.top ? y : l.H - y;
-export const standC = (l: Layout, g: Stand) => P(l, g, 0, -190);   // aircraft centre, nose toward the pier
 const sc = (g: Stand) => (g as { scale?: number }).scale ?? 1;
+export const my = (l: Layout, g: Stand, y: number) => g.top ? y : l.H - y;
+export const standC = (l: Layout, g: Stand) => P(l, g, 0, -(120 + 70 * sc(g)));   // aircraft centre, nose toward the pier
 /** Cabin door and bridge end move with the size of the parked aircraft: a bigger plane's nose reaches further toward the pier. */
-export const doorPt = (l: Layout, g: Stand) => { const s = sc(g); return P(l, g, 13 * s, -190 + 35 * s); };
-export const bridgeEnd = (l: Layout, g: Stand) => { const s = sc(g); return P(l, g, 13 * s + 9, -190 + 35 * s + 2); };
+export const doorPt = (l: Layout, g: Stand) => { const s = sc(g); return P(l, g, 13 * s, -120 - 35 * s); };
+export const bridgeEnd = (l: Layout, g: Stand) => { const s = sc(g); return P(l, g, 13 * s + 9, -118 - 35 * s); };
 export const rotPt = (l: Layout, g: Stand) => P(l, g, 60, -98);    // jet bridge rotunda on the pier wall
 export const hallSlot = (l: Layout, g: Stand, i: number) =>
   i < 30 ? P(l, g, -112 + (i % 10) * 12.5, -74 + Math.floor(i / 10) * 16) : P(l, g, -112 + ((i - 30) % 16) * 9, -6);

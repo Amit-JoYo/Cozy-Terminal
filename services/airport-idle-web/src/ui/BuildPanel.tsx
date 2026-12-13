@@ -27,7 +27,7 @@ export function BuildPanel() {
                 <div className="row between"><b>{u.name}</b>{!one && <span className="muted small">Lv {s.l}/{s.max}</span>}</div>
                 <small>{u.eff}</small>
                 {u.st && boost > 0 && <small className="gain">+{boost}% {STATION_NAME[u.st]} income{one ? '' : ' per level'}</small>}
-                {s.locked && <small className="muted">Unlocks at terminal level {u.unlock}</small>}
+                {s.locked && <small className="muted">{s.need ? `Build ${s.need} first` : `Unlocks at terminal level ${u.unlock}`}</small>}
               </div>
               {s.maxed ? <Badge appearance="tint" color="success">{one ? 'Built' : 'Maxed'}</Badge>
                 : <Button appearance="primary" size="small" disabled={!s.affordable} onClick={() => store.buy(u.id)}>{s.locked ? 'Locked' : <>{one ? 'Build' : 'Buy'} · {fmtShort(s.cost)}</>}</Button>}
