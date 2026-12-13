@@ -34,8 +34,10 @@ function Shell() {
       if (e.key === '1') store.setSpeed(1); if (e.key === '2') store.setSpeed(2); if (e.key === '3') store.setSpeed(4);
     };
     const vis = () => store.onVisibility(document.hidden), hide = () => store.persist();
+    const wake = () => { if (!store.audio.started) { store.audio.start(); store.publish(); } };
+    addEventListener('pointerdown', wake); addEventListener('keydown', wake);
     addEventListener('keydown', key); document.addEventListener('visibilitychange', vis); addEventListener('pagehide', hide);
-    return () => { removeEventListener('keydown', key); document.removeEventListener('visibilitychange', vis); removeEventListener('pagehide', hide); };
+    return () => { removeEventListener('pointerdown', wake); removeEventListener('keydown', wake); removeEventListener('keydown', key); document.removeEventListener('visibilitychange', vis); removeEventListener('pagehide', hide); };
   }, [store]);
   const nav = (
     <nav className="nav" aria-label="Game menu">

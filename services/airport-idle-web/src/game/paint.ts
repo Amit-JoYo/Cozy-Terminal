@@ -2,16 +2,17 @@ import type { AirportDef } from '../sim/config';
 import type { Layout } from '../sim/layout';
 import { hallSlot, my, P, rotPt } from '../sim/planes';
 import type { PlaneKind } from '../sim/stats';
+import { getArt } from './art';
 
 export type Ctx = CanvasRenderingContext2D;
 const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 export function rr(c: Ctx, x: number, y: number, w: number, h: number, r: number | number[]) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 export function txt(c: Ctx, t: string, x: number, y: number, col: string, size: number, align: CanvasTextAlign = 'center', weight = 700) {
-  c.fillStyle = col; c.font = `${weight} ${size}px system-ui,"Segoe UI",sans-serif`; c.textAlign = align; c.fillText(t, x, y);
+  c.fillStyle = col; c.font = `${weight} ${size}px "Noto Sans Hebrew",system-ui,"Segoe UI",sans-serif`; c.textAlign = align; c.fillText(t, x, y);
 }
 function sign(g: Ctx, x: number, y: number, t: string) {
-  g.font = '800 13px system-ui,sans-serif'; const tw = g.measureText(t).width + 26;
+  g.font = '800 13px "Noto Sans Hebrew",system-ui,sans-serif'; const tw = g.measureText(t).width + 26;
   g.fillStyle = 'rgba(0,0,0,.18)'; rr(g, x - tw / 2 + 2, y + 3, tw, 22, 5); g.fill();
   g.fillStyle = '#263544'; rr(g, x - tw / 2, y, tw, 22, 5); g.fill();
   g.fillStyle = '#f5c542'; g.textAlign = 'center'; g.fillText(t, x, y + 16);
@@ -62,7 +63,9 @@ export function drawPlaneBody(c: Ctx, col: string, kind: PlaneKind = 'narrow') {
 }
 export const PLANE_TEX = 200;
 export function planeTexture(col: string, kind: PlaneKind = 'narrow'): HTMLCanvasElement {
-  const cv = mk(PLANE_TEX, PLANE_TEX), c = cv.getContext('2d')!; c.translate(PLANE_TEX / 2, PLANE_TEX / 2); c.scale(kind === 'wide' ? 1.1 : kind === 'regional' ? .92 : 1, 1); drawPlaneBody(c, col, kind); return cv;
+  const cv = mk(PLANE_TEX, PLANE_TEX), c = cv.getContext('2d')!, art = getArt('plane_' + kind, 'plane');
+  if (art) { c.imageSmoothingQuality = 'high'; c.drawImage(art, 26, 30, 148, 144); return cv; }   // hand-made art: nose up, fills about 148 x 144 of the 200 x 200 canvas
+  c.translate(PLANE_TEX / 2, PLANE_TEX / 2); c.scale(kind === 'wide' ? 1.1 : kind === 'regional' ? .92 : 1, 1); drawPlaneBody(c, col, kind); return cv;
 }
 export function planeShadowTexture(): HTMLCanvasElement {
   const cv = mk(PLANE_TEX, PLANE_TEX), c = cv.getContext('2d')!; c.translate(PLANE_TEX / 2, PLANE_TEX / 2);

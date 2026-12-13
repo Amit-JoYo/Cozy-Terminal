@@ -36,7 +36,7 @@ export interface Vehicle {
 }
 export interface Train { x: number; len: number; state: 'in' | 'unload' | 'out'; n: number; k: number; tu: number; party: Party; dead?: boolean }
 export interface Floater { x: number; y: number; txt: string; col: string; life: number }
-export type SfxName = 'coin' | 'chime' | 'bell' | 'ding' | 'levelup' | 'storm' | 'buy';
+export type SfxName = 'coin' | 'chime' | 'bell' | 'ding' | 'levelup' | 'storm' | 'buy' | 'jet' | 'horn';
 export type EventKind = 'storm' | 'rush' | 'strike';
 export interface ActiveEvent { kind: EventKind; t: number; dur: number }
 export interface DayReport { day: number; pax: number; coins: number; wait: number; missed: number }
@@ -46,11 +46,11 @@ export interface AirportSave {
   today: { pax: number; coins: number; wait: number; missed: number };
   reports: DayReport[]; byStation: Record<Station, number>;
 }
-export interface Settings { autosave: number; reduced: boolean; offline: boolean; music: number; sfx: number; manager: boolean; hiDpi: boolean }
+export interface Settings { autosave: number; reduced: boolean; offline: boolean; music: number; sfx: number; manager: boolean; hiDpi: boolean; lang: 'en' | 'he'; showFps: boolean; muted: boolean }
 export interface DailyItem { id: string; metric: string; target: number; base: number; reward: number; claimed: boolean; notified?: boolean }
 export interface DailyState { date: string; items: DailyItem[]; bonusClaimed: boolean; streak: number; lastFull: string }
 export interface SaveData {
   v: number; coins: number; lifeCoins: number; lifePax: number; active: string; airports: Record<string, AirportSave>;
-  settings: Settings; achievements: string[]; hints: string[]; savedAt: number;
+  settings: Settings; achievements: string[]; hints: string[]; savedAt: number; backupAt: number;
   gems: number; lifeGems: number; perks: Record<string, number>; counters: Record<string, number>; daily: DailyState; trials: string[]; boostT: number;
 }

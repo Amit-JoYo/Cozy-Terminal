@@ -3,6 +3,8 @@ import Phaser from 'phaser';
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle } from '@fluentui/react-components';
 import { GameScene, ViewName } from '../game/scene';
 import { fmt, mmss } from '../sim/util';
+import { t } from '../i18n';
+import { loadArtPack } from '../game/art';
 import { Icon } from './icons';
 import { sceneRef, useStore } from './hooks';
 
@@ -28,6 +30,11 @@ function Minimap() {
   return <canvas ref={ref} className="minimap" aria-label="Airport map: tap to move the camera" onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); jump(e); }} onPointerMove={jump} />;
 }
 
+function PerfBadge() {
+  const store = useStore(), g = sceneRef.current?.gfx();
+  return <div className="perf" aria-hidden="true">{g ? `${g.fps} fps · ${g.renderer} ${g.canvas[0]}x${g.canvas[1]} @${g.dpr}x · ${store.world.pax.length} pax` : '...'}</div>;
+}
+
 const VIEWS: [ViewName, string][] = [['landside', 'Entrance'], ['terminal', 'Terminal'], ['gates', 'Gates'], ['runway', 'Runway'], ['all', 'All']];
 
 export function Stage() {
@@ -35,15 +42,21 @@ export function Stage() {
   const hiDpi = store.settings.hiDpi;
   useEffect(() => {
     const el = host.current!, dpr = hiDpi ? Math.min(window.devicePixelRatio || 1, 2) : 1, size = () => ({ w: Math.max(2, Math.round(el.clientWidth * dpr)), h: Math.max(2, Math.round(el.clientHeight * dpr)) });
-    const scene = new GameScene(), s0 = size(); scene.dpr = dpr;
-    const game = new Phaser.Game({
-      type: Phaser.AUTO, parent: el, backgroundColor: '#c9dcae', disableContextMenu: true, audio: { noAudio: true },
-      scale: { mode: Phaser.Scale.NONE, width: s0.w, height: s0.h, zoom: 1 / dpr }, render: { antialias: true, powerPreference: 'high-performance' },
+    let game: Phaser.Game | null = null, ro: ResizeObserver | null = null, stopped = false;
+    // load the optional art pack and the Hebrew font first, so the very first frame already uses them
+    const ready = Promise.all([loadArtPack(), document.fonts?.load('800 12px "Noto Sans Hebrew"', 'שָׁ').catch(() => null)]);
+    void Promise.race([ready, new Promise(r => setTimeout(r, 4000))]).then(() => {
+      if (stopped) return;
+      const scene = new GameScene(), s0 = size(); scene.dpr = dpr;
+      game = new Phaser.Game({
+        type: Phaser.AUTO, parent: el, backgroundColor: '#c9dcae', disableContextMenu: true, audio: { noAudio: true },
+        scale: { mode: Phaser.Scale.NONE, width: s0.w, height: s0.h, zoom: 1 / dpr }, render: { antialias: true, powerPreference: 'high-performance' },
+      });
+      game.scene.add('game', scene, true, { store, onReady: () => { sceneRef.current = scene; store.publish(); } });
+      ro = new ResizeObserver(() => { const s = size(); game?.scale.resize(s.w, s.h); });
+      ro.observe(el);
     });
-    game.scene.add('game', scene, true, { store, onReady: () => { sceneRef.current = scene; store.publish(); } });
-    const ro = new ResizeObserver(() => { const s = size(); game.scale.resize(s.w, s.h); });
-    ro.observe(el);
-    return () => { ro.disconnect(); sceneRef.current = null; game.destroy(true); };
+    return () => { stopped = true; ro?.disconnect(); sceneRef.current = null; game?.destroy(true); };
   }, [store, hiDpi]);
   const ev = store.world.event, hint = store.hint, view = sceneRef.current?.view();
   const offscreen = !!hint && (!hint.anchor || !view || hint.anchor.x < view.x || hint.anchor.x > view.x + view.w || hint.anchor.y < view.y || hint.anchor.y > view.y + view.h);
@@ -62,11 +75,14 @@ export function Stage() {
       {hint && offscreen && (
         <div className="hintchip" role="status">
           <span>{hint.text}</span>
-          {hint.action === 'goals' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.setPanel('goals'); }}>Open Goals</Button>
+          {hint.action === 'settings' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.setPanel('settings'); }}>{t('Open Settings')}</Button>
+            : hint.action === 'goals' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.setPanel('goals'); }}>Open Goals</Button>
             : hint.action === 'world' ? <Button size="small" appearance="primary" onClick={() => { store.dismissHint(); store.openWorld(); }}>World map</Button>
             : hint.anchor ? <Button size="small" appearance="primary" onClick={() => sceneRef.current?.lookAt(hint.anchor!.x, hint.anchor!.y, Math.max(.7, sceneRef.current.cssZoom()) * sceneRef.current.dpr)}>Show me</Button> : null}
           <button className="x" aria-label="Dismiss hint" onClick={() => store.dismissHint()}><Icon n="close" size={16} /></button>
         </div>)}
+      {!store.audio.started && !store.settings.muted && store.settings.sfx + store.settings.music > 0 && <div className="soundchip" role="status">{t('Tap anywhere to turn on sound')}</div>}
+      {store.settings.showFps && <PerfBadge />}
       <Minimap />
       <Dialog open={!!store.away} onOpenChange={(_, d) => { if (!d.open) store.dismissAway(); }}>
         <DialogSurface><DialogBody>

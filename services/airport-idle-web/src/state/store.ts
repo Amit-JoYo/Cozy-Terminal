@@ -1,4 +1,5 @@
 import { AIRPORTS, AirportDef, Tab, airportById, maxLevel, upCost, upgradeById, upgradesFor } from '../sim/config';
+import { setLang } from '../i18n';
 import { World, Hooks } from '../sim/world';
 import { termLevel } from '../sim/stats';
 import type { SaveData, Settings } from '../sim/types';
@@ -24,7 +25,7 @@ export class GameStore {
 
   constructor(private storage: Storage | null = typeof localStorage !== 'undefined' ? localStorage : null) {
     this.save = this.storage ? loadSave(this.storage) : freshSave();
-    this.applyOffline(Date.now(), true);
+    setLang(this.save.settings.lang); this.audio.setVolumes(this.settings.music, this.settings.sfx, this.settings.muted); this.applyOffline(Date.now(), true);
     this.buildWorld(); this.rollDaily();
   }
   subscribe = (l: () => void) => { this.listeners.add(l); return () => { this.listeners.delete(l); }; };
@@ -80,7 +81,7 @@ export class GameStore {
       }
     }
     this.pubT += real; this.autoT += real;
-    if (this.pubT >= .25) { this.pubT = 0; this.checkAchievements(); this.rollDaily(); this.checkChallenges(); this.updateHint(now); this.publish(); }
+    if (this.pubT >= .25) { this.pubT = 0; this.audio.setCrowd(this.world.pax.length); this.checkAchievements(); this.rollDaily(); this.checkChallenges(); this.updateHint(now); this.publish(); }
     if (this.save.settings.autosave > 0 && this.autoT >= this.save.settings.autosave) { this.autoT = 0; this.persist(); }
   }
   private checkAchievements() {
@@ -134,7 +135,7 @@ export class GameStore {
     this.save.active = id; this.buildWorld(); this.persist(); this.publish();
   }
   setSettings(p: Partial<Settings>) {
-    Object.assign(this.save.settings, p); this.audio.setVolumes(this.settings.music, this.settings.sfx); this.persist(); this.publish();
+    Object.assign(this.save.settings, p); if (p.lang) { setLang(p.lang); this.hint = null; } this.audio.setVolumes(this.settings.music, this.settings.sfx, this.settings.muted); this.persist(); this.publish();
   }
   setPaused(v: boolean) { this.paused = v; this.publish(); }
   setPanel(p: PanelName, open = true) { this.panel = p; this.sheetOpen = open; this.publish(); }
@@ -144,8 +145,10 @@ export class GameStore {
   setSpeed(n: number) { if (n === 8 && !this.save.perks.turbo) return; this.speed = n; this.paused = false; this.publish(); }
   selectGate(i: number) { this.cabSel = i; this.publish(); }
   exportText() { this.persist(); return JSON.stringify(this.save); }
-  importText(text: string) { this.save = parseSave(text); this.buildWorld(); this.rollDaily(); this.persist(); this.publish(); }
-  reset() { this.save = freshSave(); this.buildWorld(); this.rollDaily(); this.persist(); this.publish(); }
+  /** Remember that the player made a backup, so the reminder stops. */
+  markBackup() { this.save.backupAt = Date.now(); this.persist(); this.publish(); }
+  importText(text: string) { this.save = parseSave(text); setLang(this.save.settings.lang); this.buildWorld(); this.rollDaily(); this.persist(); this.publish(); }
+  reset() { this.save = freshSave(); setLang(this.save.settings.lang); this.buildWorld(); this.rollDaily(); this.persist(); this.publish(); }
 
   /* ----- challenges, diamonds and perks ----- */
   private addCounter(key: string, n: number) { const c = this.save.counters; c[key] = (c[key] ?? 0) + n; }

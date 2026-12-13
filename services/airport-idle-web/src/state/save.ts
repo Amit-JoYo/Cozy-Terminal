@@ -1,7 +1,8 @@
+import { detectLang } from '../i18n';
 import { AIRPORTS, OFFLINE_CAP_HOURS, SAVE_KEY, SAVE_VERSION } from '../sim/config';
 import type { AirportSave, SaveData, Settings } from '../sim/types';
 
-export const defaultSettings = (): Settings => ({ autosave: 30, reduced: false, offline: true, music: .5, sfx: .7, manager: true, hiDpi: true });
+export const defaultSettings = (): Settings => ({ autosave: 30, reduced: false, offline: true, music: .5, sfx: .7, manager: true, hiDpi: true, lang: detectLang(), showFps: false, muted: false });
 export const freshAirport = (unlocked = false): AirportSave => ({
   unlocked, up: {}, pax: 0, coins: 0, day: 1, dayT: 0, sat: 90, rate: 0,
   today: { pax: 0, coins: 0, wait: 0, missed: 0 }, reports: [], byStation: { check: 0, sec: 0, shop: 0, gate: 0 },
@@ -9,7 +10,7 @@ export const freshAirport = (unlocked = false): AirportSave => ({
 export function freshSave(now = Date.now()): SaveData {
   const airports: Record<string, AirportSave> = {};
   for (const a of AIRPORTS) airports[a.id] = freshAirport(a.idx === 0);
-  return { v: SAVE_VERSION, coins: 40, lifeCoins: 0, lifePax: 0, active: AIRPORTS[0].id, airports, settings: defaultSettings(), achievements: [], hints: [], savedAt: now,
+  return { v: SAVE_VERSION, coins: 40, lifeCoins: 0, lifePax: 0, active: AIRPORTS[0].id, airports, settings: defaultSettings(), achievements: [], hints: [], savedAt: now, backupAt: 0,
     gems: 0, lifeGems: 0, perks: {}, counters: {}, daily: { date: '', items: [], bonusClaimed: false, streak: 0, lastFull: '' }, trials: [], boostT: 0 };
 }
 
@@ -34,7 +35,7 @@ export function parseSave(text: string): SaveData {
   }
   out.airports[AIRPORTS[0].id].unlocked = true;
   if (!out.airports[out.active]?.unlocked) out.active = AIRPORTS[0].id;
-  for (const k of ['coins', 'lifeCoins', 'lifePax', 'savedAt', 'gems', 'lifeGems', 'boostT'] as const) if (typeof out[k] !== 'number' || !isFinite(out[k])) out[k] = base[k];
+  for (const k of ['coins', 'lifeCoins', 'lifePax', 'savedAt', 'gems', 'lifeGems', 'boostT', 'backupAt'] as const) if (typeof out[k] !== 'number' || !isFinite(out[k])) out[k] = base[k];
   return out;
 }
 

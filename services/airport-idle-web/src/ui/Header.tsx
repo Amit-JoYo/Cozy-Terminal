@@ -2,6 +2,7 @@ import { Button, ProgressBar } from '@fluentui/react-components';
 import { AIRPORTS, DAY_LEN } from '../sim/config';
 import { fmt, fmtShort } from '../sim/util';
 import { SPEEDS } from '../sim/perks';
+import { getLang, t } from '../i18n';
 import { Icon } from './icons';
 import { useIsMobile, useStore } from './hooks';
 
@@ -16,6 +17,8 @@ export function Header() {
           <span className="bname"><b>{store.def.name}</b><small>Day {ap.day} · Level {w.level} · {Math.round(ap.sat)}% happy</small></span>
         </button>
         <div className="coins" aria-live="off"><Icon n="coin" size={22} /><b>{mobile ? fmtShort(store.save.coins) : fmt(store.save.coins)}</b><small>{total > 1 ? `+${fmtShort(total)}/min` : ''}</small></div>
+        <button className="langbtn" onClick={() => store.setSettings({ lang: getLang() === 'he' ? 'en' : 'he' })} aria-label="Language / שפה" lang={getLang() === 'he' ? 'en' : 'he'}>{getLang() === 'he' ? 'EN' : 'עב'}</button>
+        <button className="langbtn" onClick={() => { store.audio.start(); store.setSettings({ muted: !store.settings.muted }); }} aria-label={store.settings.muted ? t('Turn sound on') : t('Turn sound off')} aria-pressed={store.settings.muted}><Icon n={store.settings.muted ? 'mute' : 'sound'} size={18} /></button>
         <button className="gems" onClick={() => { store.goalsTab = 'shop'; store.setPanel('goals'); }} aria-label="Diamonds: open the diamond shop"><Icon n="gem" size={18} /><b>{fmtShort(store.save.gems)}</b></button>
         <div className="controls">
           <Button appearance={store.paused ? 'primary' : 'subtle'} icon={<Icon n={store.paused ? 'play' : 'pause'} size={18} />} aria-label={store.paused ? 'Resume' : 'Pause'} onClick={() => store.setPaused(!store.paused)} />

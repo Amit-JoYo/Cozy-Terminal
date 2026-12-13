@@ -13,6 +13,7 @@ function makeOrder(w: World, cap: number): number[] {
   return a;
 }
 function depart(w: World, g: Gate, after: () => void) {
+  w.hooks.sfx('jet');
   follow(g.plane!, pushbackPath(w.lay, g), { rev: true, done: pl => {
     g.plane = null; after();
     follow(pl, outboundPath(w.lay, g), { free: true, done: q => { q.dead = true; } });
@@ -51,7 +52,7 @@ export function runGates(w: World, dt: number) {
     if (g.state === 'away') {
       if (w.storm) { g.t = Math.max(g.t, 1 + g.i * 3); continue; }
       if (g.t <= 0) {
-        g.state = 'arriving'; g.kind = st.kind; g.scale = PLANE_SCALE[st.kind];
+        g.state = 'arriving'; g.kind = st.kind; g.scale = PLANE_SCALE[st.kind]; w.hooks.sfx('jet');
         g.plane = newPlane(LIVERY[g.i % LIVERY.length], inboundPath(lay, g), () => {
           Object.assign(g, { state: 'boarding', t: 8 + st.cap, called: 0, seated: 0, cap: st.cap, call: 0, cab: [], scanning: null }); g.order = makeOrder(w, g.cap);
         }, st.kind);
@@ -89,7 +90,7 @@ export function runArrival(w: World, dt: number) {
   if (a.state === 'away') {
     if (w.storm) { a.t = Math.max(a.t, 1 + a.i * 3); return; }
     if (a.t <= 0) {
-      a.state = 'arriving'; a.kind = w.st.kind; a.scale = PLANE_SCALE[a.kind];
+      a.state = 'arriving'; a.kind = w.st.kind; a.scale = PLANE_SCALE[a.kind]; w.hooks.sfx('jet');
       a.plane = newPlane(LIVERY[5], inboundPath(lay, a), () => {
         const ar = w.st.arr.xfer; a.state = 'deplane'; a.n = Math.max(1, Math.round(intIn(w.rng, ar.min, ar.max) * ar.size)); a.emit = .3; a.party = w.newParty(a.n);
         w.say(`Connecting flight parked at A1: ${a.n} transfer passengers`); w.hooks.toast(`Connecting flight arrived with ${a.n} passengers`); w.hooks.sfx('chime');

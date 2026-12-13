@@ -11,7 +11,7 @@ export interface Hint {
   view?: ViewName;                // camera jump when the hint first appears (guided tour only)
   dur: number;                    // seconds before it fades; 0 = stays until `done`
   done?: (s: GameStore) => boolean;
-  action?: 'world' | 'goals';
+  action?: 'world' | 'goals' | 'settings';
 }
 
 const upsBought = (s: GameStore) => Object.values(s.world.ap.up).reduce((a, b) => a + b, 0);
@@ -52,6 +52,7 @@ export function pickHint(s: GameStore): Hint | null {
   if (!has('arrivals') && quiet && w.ap.pax >= 40 && canBuy(s, 'taxiRate')) return { id: 'arrivals', anchor: { x: l.road.curb + 40, y: l.bays[2] }, dur: 10, text: 'Lines are short, so passengers are the limit. Open Build > Arrivals for more taxis, minibuses, buses and trains.' };
   if (!has('goals') && w.level >= 2) return { id: 'goals', anchor: null, dur: 14, action: 'goals', text: 'New: daily challenges and airport trials pay diamonds. Spend them on special upgrades in Goals.' };
   if (!has('spend') && s.save.gems >= Math.min(...PERKS.filter(p => p.kind === 'perk').map(p => p.base))) return { id: 'spend', anchor: null, dur: 12, action: 'goals', text: 'You have enough diamonds for a special upgrade! Open the Goals tab, then Diamond shop.' };
+  if (!has('backup') && !s.save.backupAt && s.save.lifePax >= 300) return { id: 'backup', anchor: null, dur: 14, action: 'settings', text: 'Tip: make a backup of your game in Settings. Saves live in this browser only, so a backup protects your progress.' };
   if (!has('world') && s.hasAffordableAirport()) return { id: 'world', anchor: null, dur: 12, action: 'world', text: 'A new airport is for sale! Open the World map to buy it and grow your network.' };
   return null;
 }

@@ -1,7 +1,7 @@
 :root { --bg: #fbf6ec; --bg2: #f5edde; --border: #e4d9c3; --text: #26323b; --muted: #6b7a86; --primary: #1f7a8c; --accent: #f2a541; --ok: #2e8b57; --warn: #b45309; --bad: #c8472f; --nav-h: 60px; }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--text); -webkit-tap-highlight-color: transparent; }
-.fluent-root { height: 100%; font-family: Nunito, 'Segoe UI Variable', system-ui, -apple-system, sans-serif; }
+.fluent-root { height: 100%; font-family: Nunito, 'Noto Sans Hebrew', 'Segoe UI Variable', system-ui, -apple-system, sans-serif; }
 .app { display: flex; flex-direction: column; height: 100dvh; }
 button { font-family: inherit; }
 b { font-weight: 800; }
@@ -122,3 +122,16 @@ h5 { margin: 10px 0 0; font-size: 11px; text-transform: uppercase; letter-spacin
 .worldmap:has(.loading) { background: #c9dcae; }
 .crash { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; background: var(--bg); color: var(--text); z-index: 30; }
 .crashbtn { font: inherit; font-weight: 800; padding: 9px 16px; border-radius: 10px; border: 0; background: var(--primary); color: #fff; cursor: pointer; } .crashbtn.ghost { background: #fff; color: var(--text); border: 1px solid var(--border); }
+
+/* languages: the map keeps its left-right layout; text and panels follow the reading direction */
+.stage { direction: ltr; }
+html[dir=rtl] .hintchip, html[dir=rtl] .toast, html[dir=rtl] .banner, html[dir=rtl] .hint, html[dir=rtl] .loading { direction: rtl; }
+.langbtn { display: grid; place-items: center; min-width: 38px; height: 34px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--border); background: #fff; color: var(--text); font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; flex: none; }
+html[dir=rtl] .gembig, html[dir=rtl] .logo { transform: none; }
+html[dir=rtl] .navbtn { border-radius: 0; }
+@media (max-width: 860px) { .langbtn { min-width: 32px; height: 30px; padding: 0 6px; font-size: 12px; } }
+.perf { position: absolute; left: 8px; top: 46px; z-index: 3; background: rgba(38, 50, 59, .8); color: #fff; font: 700 11px/1.2 Consolas, monospace; padding: 4px 8px; border-radius: 8px; pointer-events: none; direction: ltr; }
+a.crashbtn { text-decoration: none; display: inline-block; }
+.crash .row { flex-wrap: wrap; justify-content: center; }
+.soundchip { position: absolute; left: 50%; top: 46px; transform: translateX(-50%); z-index: 3; background: rgba(251, 246, 236, .95); color: var(--text); font-weight: 800; font-size: 12.5px; padding: 6px 12px; border-radius: 999px; box-shadow: 0 4px 12px rgba(0, 0, 0, .2); pointer-events: none; white-space: nowrap; animation: soundpulse 2s ease-in-out infinite; }
+@keyframes soundpulse { 50% { transform: translateX(-50%) scale(1.04); } }

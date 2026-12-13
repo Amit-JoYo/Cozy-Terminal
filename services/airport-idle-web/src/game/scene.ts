@@ -123,6 +123,8 @@ export class GameScene extends Phaser.Scene {
     this.night = dl.night; this.shade.setPosition(v.x, v.y).setSize(v.w, v.h).setVisible(dl.color !== 0xffffff).setFillStyle(dl.color);
     this.dyn.draw(time / 1000, v, c.zoom / this.dpr, dl.night); this.watchFps(delta);
   }
+  /** What the graphics are doing right now, for bug reports and the performance overlay. */
+  gfx() { const g = this.game; return { renderer: g.renderer.type === Phaser.WEBGL ? 'WebGL' : 'Canvas', canvas: [g.canvas.width, g.canvas.height] as [number, number], dpr: this.dpr, fps: Math.round(g.loop.actualFps) }; }
   /** If a sharp (high-DPI) canvas runs slowly on this device, quietly fall back to normal resolution. */
   private watchFps(delta: number) {
     if (this.dpr <= 1 || document.visibilityState !== 'visible' || delta > 250) return; // long gaps mean the tab slept, not that the game is slow

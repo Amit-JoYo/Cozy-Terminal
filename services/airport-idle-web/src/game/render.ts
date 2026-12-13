@@ -18,7 +18,7 @@ class Labels {
   constructor(private scene: Phaser.Scene) {}
   put(key: string, text: string, x: number, y: number, o: LabelOpts = {}) {
     let e = this.map.get(key);
-    if (!e) { e = { t: this.scene.add.text(0, 0, text, { fontFamily: 'system-ui, Segoe UI, sans-serif', fontStyle: '800', fontSize: '12px', color: '#26323b', resolution: 2 }).setDepth(6), sig: '' }; this.map.set(key, e); }
+    if (!e) { e = { t: this.scene.add.text(0, 0, text, { fontFamily: '"Noto Sans Hebrew", system-ui, "Segoe UI", sans-serif', fontStyle: '800', fontSize: '12px', color: '#26323b', resolution: 2 }).setDepth(6), sig: '' }; this.map.set(key, e); }
     const t = e.t, size = o.size ?? 12, color = o.color ?? '#26323b', wrap = o.wrap ?? 0, sig = `${text}|${Math.round(size * 4)}|${color}|${wrap}`;
     if (sig !== e.sig) { e.sig = sig; t.setText(text).setFontSize(size).setColor(color).setWordWrapWidth(wrap); }
     t.setScale(o.scale ?? 1).setAlpha(o.alpha ?? 1).setOrigin(o.origin ?? .5).setPosition(x, y);

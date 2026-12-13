@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PCOLS } from '../sim/world';
+import { artSpec, getArt } from './art';
 
 type Ctx = CanvasRenderingContext2D;
 export const SS = 2; // sprites are rendered at 2x for sharpness when zoomed in; images are scaled by 1/SS
@@ -8,11 +9,16 @@ export const SS = 2; // sprites are rendered at 2x for sharpness when zoomed in;
 export function makeTex(scene: Phaser.Scene, key: string, w: number, h: number, draw: (c: Ctx) => void): string {
   if (!scene.textures.exists(key)) {
     const cv = document.createElement('canvas'); cv.width = w * SS; cv.height = h * SS;
-    const c = cv.getContext('2d')!; c.scale(SS, SS); draw(c); scene.textures.addCanvas(key, cv);
+    const c = cv.getContext('2d')!; c.scale(SS, SS);
+    const spec = artSpec(key), img = spec ? getArt(...spec.names) : null;
+    if (spec && img) {                                   // hand-made art from public/art replaces the generated drawing
+      const [x, y, fw, fh] = spec.fit; c.imageSmoothingQuality = 'high';
+      if (spec.flipY) { c.translate(x + fw / 2, y + fh / 2); c.scale(1, -1); c.drawImage(img, -fw / 2, -fh / 2, fw, fh); } else c.drawImage(img, x, y, fw, fh);
+    } else draw(c);
+    scene.textures.addCanvas(key, cv);
   }
   return key;
-}
-const rr = (c: Ctx, x: number, y: number, w: number, h: number, r: number) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+}const rr = (c: Ctx, x: number, y: number, w: number, h: number, r: number) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
 const ell = (c: Ctx, x: number, y: number, rx: number, ry: number) => { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); };
 export function shade(hex: string, k: number) { // k < 0 darker, k > 0 lighter
   const n = parseInt(hex.slice(1), 16), f = (v: number) => Math.round(Math.max(0, Math.min(255, k < 0 ? v * (1 + k) : v + (255 - v) * k)));

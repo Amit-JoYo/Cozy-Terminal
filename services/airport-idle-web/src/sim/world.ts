@@ -210,7 +210,7 @@ export class World {
     for (const tr of this.trains) {
       if (tr.state === 'in') {
         tr.x -= Math.min(340, Math.max(45, (tr.x - stop) * 1.1)) * dt;
-        if (tr.x <= stop + 1) { tr.x = stop; tr.state = 'unload'; tr.k = tr.n; tr.tu = .6; this.say(`A train arrived with ${tr.n} passengers`); this.hooks.sfx('ding'); }
+        if (tr.x <= stop + 1) { tr.x = stop; tr.state = 'unload'; tr.k = tr.n; tr.tu = .6; this.say(`A train arrived with ${tr.n} passengers`); this.hooks.sfx('horn'); }
       } else if (tr.state === 'unload') {
         tr.tu -= dt;
         if (tr.k > 0 && tr.tu <= 0) {
