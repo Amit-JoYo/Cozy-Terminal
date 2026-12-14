@@ -1,4 +1,4 @@
-import type { GateState } from './types';
+import type { Gate, GateState } from './types';
 import type { World } from './world';
 
 /** One line of a departures or arrivals board. `status` is an English key (translated when drawn). */
@@ -14,6 +14,8 @@ export function departureRows(w: World, max = 6): BoardRow[] {
   return w.gates.filter(g => g.outbound).sort((a, b) => DEP_ORDER[a.state] - DEP_ORDER[b.state] || a.i - b.i).slice(0, max)
     .map(g => ({ no: g.outbound!.no, city: g.outbound!.city, gate: g.name, status: DEP[g.state], intl: g.outbound!.intl, hot: g.state === 'boarding' || g.state === 'closing' }));
 }
+/** The small board over one gate: the flight that leaves from it and how far along it is (nothing before the first flight is known). */
+export const gateRow = (g: Gate): BoardRow | null => g.outbound ? { no: g.outbound.no, city: g.outbound.city, gate: g.name, status: DEP[g.state], intl: g.outbound.intl, hot: g.state === 'boarding' || g.state === 'closing' } : null;
 /** Aircraft on final approach first, then the ones unloading, then those that have arrived. Connecting flights at A1 are listed too. */
 export function arrivalRows(w: World, max = 6): BoardRow[] {
   const gates = [...w.gates, ...(w.arrival ? [w.arrival] : [])].filter(g => g.flight);

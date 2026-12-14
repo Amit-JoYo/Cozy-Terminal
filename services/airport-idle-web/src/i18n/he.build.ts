@@ -173,7 +173,7 @@ export const HE_BUILD: Record<string, string> = {
   'Bag Fees': 'דְּמֵי מִזְוָדוֹת',
   'Charge a little more per checked bag': 'לִגְבּוֹת קְצָת יוֹתֵר מִכָּל מִזְוָדָה',
   'Baggage Claim': 'מִסּוֹעַ מִזְוָדוֹת',
-  '+1 baggage belt; about 40% of connecting passengers end their trip here and pay at the belt': '+1 מִסּוֹעַ מִזְוָדוֹת; כְּ־40% מֵהַנּוֹסְעִים בְּטִיסַת חִבּוּר מְסַיְּמִים כָּאן אֶת הַנְּסִיעָה וּמְשַׁלְּמִים בַּמִּסּוֹעַ',
+  '+1 baggage belt; arriving passengers collect their bags here and pay at the belt': '+1 מִסּוֹעַ מִזְוָדוֹת; נוֹסְעִים שֶׁנּוֹחֲתִים אוֹסְפִים כָּאן אֶת הַמִּזְוָדוֹת וּמְשַׁלְּמִים בַּמִּסּוֹעַ',
   'Faster Baggage Belt': 'מִסּוֹעַ מִזְוָדוֹת מָהִיר יוֹתֵר',
   'Express Belt': 'מִסּוֹעַ אֶקְסְפְּרֶס',
   'Claim Fees': 'דְּמֵי קַבָּלַת מִזְוָדוֹת',

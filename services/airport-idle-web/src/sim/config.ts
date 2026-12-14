@@ -138,7 +138,7 @@ export const UPGRADES: UpgradeDef[] = [
   FREQ('trainRate', 'train', 'More Trains', 3000, { req: 'train' }), SIZE('trainSize', 'train', 'Longer Trains', 3500, { req: 'train' }),
   U('Arrivals', 'transfer', 'Transfer Hub', 'Connecting flights bring 5-9 passengers who shop more', 20000, 1, 1, 'link', { st: 'gate', inc: 0, unlock: 6, chan: 'xfer' }),
   FREQ('xferRate', 'xfer', 'More Connections', 7000, { req: 'transfer', st: 'gate' }), SIZE('xferSize', 'xfer', 'Bigger Connections', 8000, { req: 'transfer', st: 'gate' }),
-  U('Arrivals', 'claim', 'Baggage Claim', '+1 baggage belt; about 40% of connecting passengers end their trip here and pay at the belt', 12000, 1.8, 0, 'bag', { st: 'gate', unlock: 6, req: 'transfer' }),
+  U('Arrivals', 'claim', 'Baggage Claim', '+1 baggage belt; arriving passengers collect their bags here and pay at the belt', 12000, 1.8, 0, 'bag', { st: 'gate', unlock: 6 }),
   SPEED('Arrivals', 'claimSpeed', 'Faster Baggage Belt', 600, 'gate', { req: 'claim' }),
   QUICK('Arrivals', 'claimQuick', 'Express Belt', 1200, 'gate', { req: 'claim' }),
   U('Arrivals', 'claimFees', 'Claim Fees', 'Charge a little more per collected bag', 700, 1.7, 6, 'coin', { st: 'gate', inc: .15, req: 'claim' }),

@@ -66,6 +66,8 @@ export const HE_GAME: Record<string, string> = {
   'Athens': 'אַתּוּנָה',
   'Nairobi': 'נַיְרוֹבִּי',
   '+ Baggage Claim': '+ מִסּוֹעַ מִזְוָדוֹת',
+  'Baggage Claim (locked)': 'מִסּוֹעַ מִזְוָדוֹת (נָעוּל)',
+  'reach terminal level {level}': 'צָרִיךְ רָמָה {level} בַּטֶּרְמִינָל',
   'Lane {n}': 'נָתִיב {n}',
   'PRIORITY': 'עֲדִיפוּת',
   '{n} coins': '{n} מַטְבְּעוֹת',

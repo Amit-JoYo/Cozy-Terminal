@@ -5,7 +5,7 @@ import type { Station } from '../sim/config';
 import { clamp, fmtShort } from '../sim/util';
 import { P, bridgeEnd, rotPt } from '../sim/planes';
 import { CLAIM_SPOTS, PLANE_SCALE } from '../sim/stats';
-import { arrivalRows, departureRows } from '../sim/boards';
+import { arrivalRows, departureRows, gateRow } from '../sim/boards';
 import { decorById } from '../sim/decor';
 import { SS, trainTex, bridgeCabTex, bagTex, claimTex, decorTex, deskTex, gseTex, kioskTex, laneTex, ensurePeopleAtlas, glowTex, PEOPLE_TEX, personFrame, shopTex, vehicleTex } from './sprites';
 import { getLang, isRtl, t } from '../i18n';
@@ -214,7 +214,11 @@ export class Renderer {
     });
     l.claims.forEach((c, i) => {
       const built = w.st.nClaims;
-      if (i >= built) { if (i === built && w.arrival && w.level >= 6) this.ghost('gm' + i, c.x - 20, c.y - 54, 40, 108, t('+ Baggage Claim'), this.price('claim'), 'claim', k); return; }
+      if (i >= built) {
+        if (i === built && w.level >= 6) this.ghost('gm' + i, c.x - 20, c.y - 54, 40, 108, t('+ Baggage Claim'), this.price('claim'), 'claim', k);
+        else if (i === 0) this.ghost('gm0', c.x - 20, c.y - 54, 40, 108, t('Baggage Claim (locked)'), t('reach terminal level {level}', { level: 6 }), 'claim', k);   // so the belt can be found before it is open
+        return;
+      }
       this.sp.put('m' + i, claimTex(this.scene), c.x, c.y, { depth: 1.2 });
       for (const s of w.claim?.srv.slice(i * CLAIM_SPOTS, (i + 1) * CLAIM_SPOTS) ?? []) if (s.cur) this.ring(g, s.x, s.y, 7, 1 - s.t / s.dur);
     });
@@ -256,6 +260,17 @@ export class Renderer {
     gg.lineStyle(2, 0x6f7c83, .6); gg.lineBetween(r0.x, r0.y - 4, e.x, e.y - 4);
     this.dot(gg, r0.x, r0.y, 10, '#7f8c93'); this.sp.put('b' + g.name, bridgeCabTex(this.scene), e.x, e.y, { depth: 4.2 });
   }
+  /** The small flight board by each open gate, on the pier wall beside the boarding door: gate, flight, destination and status. */
+  private gateBoard(g: Gate) {
+    const l = this.store.world.lay, row = gateRow(g), c = P(l, g, 98, -72), gg = this.gGate, x = c.x - 22, y = c.y - 15;
+    gg.fillStyle(0x000000, .22); gg.fillRect(x + 1.5, y + 2, 44, 30); gg.fillStyle(0x1d2a33, 1); gg.fillRect(x, y, 44, 30);
+    gg.fillStyle(row?.hot ? 0xf2a541 : 0x3a4f5e, 1); gg.fillRect(x, y, 44, 3.5);
+    if (this.mid) return;
+    const key = 'gb' + g.name, put = (s: string, i: number, color: string) => this.labels.put(key + i, s, x + 3, y + 5 + i * 8.2, { size: 6, color, origin: 0 });
+    put(row ? `  ` : g.name, 0, '#f2c230');
+    put(row ? t(row.city) : '', 1, row?.intl ? '#7fd1e0' : '#e9e0c0');
+    put(row ? t(row.status) : '', 2, row ? BOARD_COL[row.status] ?? '#e9e0c0' : '#e9e0c0');
+  }
   private gates(k: number) {
     const { world: w } = this.store, l = w.lay;
     const stateTxt = (g: Gate) => g.state === 'boarding' ? t('boarding {seated}/{cap}', { seated: g.seated, cap: g.cap }) : g.state === 'away' ? (w.storm ? t('storm hold') : t('next flight {n}s', { n: Math.max(0, Math.ceil(g.t)) }))
@@ -269,12 +284,12 @@ export class Renderer {
         this.ghost('gg' + i, gc.x - 100, gc.y - 50, 200, 100, locked ? t('Gate {name} (locked)', { name: s.name }) : t(s.intl ? 'International gate {name}' : 'Gate {name}', { name: s.name }), locked ? t('open earlier gates first') : noCustoms ? t('needs International Terminal') : this.price(s.intl ? 'intlGate' : 'gate'), 'gate', k);
         return;
       }
-      this.stand(g, g.state === 'boarding');
+      this.stand(g, g.state === 'boarding'); this.gateBoard(g);
       const lp = P(l, g, -50, -102); this.pill('gp' + i, lp.x, lp.y, this.mid ? g.name : `${g.name} · ${stateTxt(g)}`, g.i === this.store.cabSel ? '#1F7A8C' : '#263544', k);
     });
     const ts = l.stands.find(s => s.transfer)!, tc = P(l, ts, 0, -200), a = w.arrival;
     if (!a) { this.ghost('gtr', tc.x - 100, tc.y - 50, 200, 100, t('A1 · Transfer Hub'), this.price('transfer'), 'transfer', k); return; }
-    this.stand(a, a.state === 'deplane');
+    this.stand(a, a.state === 'deplane'); this.gateBoard(a);
     const lp = P(l, a, -50, -102); this.pill('gpa', lp.x, lp.y, this.mid ? 'A1' : `A1 · ${stateTxt(a)}`, '#6a4c93', k);
   }
 

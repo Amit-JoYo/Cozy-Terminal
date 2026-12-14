@@ -1,5 +1,6 @@
 import { AirportDef, ShopDef, SHOPS } from './config';
-import { decorSpots, DecorSpot } from './decor';
+import { DECOR_PATTERN } from './decor';
+import type { DecorArea, DecorId, DecorSpot } from './decor';
 import { pierCount } from './plans';
 import { makeRing, makeRingStands, Ring } from './ring';
 
@@ -62,6 +63,8 @@ interface Hall {
   desks: Pt[]; chkIsles: Rect[]; chkHead: Pt; kiosks: KioskSpot[]; lanes: Pt[]; priLane: Pt; secHead: Pt; bagYs: number[]; bagVia: Pt; claimY: number; fits: boolean;
 }
 const CX = 760, LX = 990, BX = 660;
+/** Kiosks stand this far from the wall. The strip above them (where the wall boards hang) stays free of kiosks and of the people walking round them. */
+const KIOSK_GAP = 92;
 
 /** Check-in, bag drop, security and baggage claim for a terminal whose floor runs from y0 to y1; `fits` says whether everything has room. */
 function hall(s: AirportDef['slots'], split: boolean, y0: number, y1: number, off: number): Hall {
@@ -70,14 +73,14 @@ function hall(s: AirportDef['slots'], split: boolean, y0: number, y1: number, of
   if (!split) {
     const deskY = around(PC, s.desks, 58), laneY = around(PC, s.lanes, 84), priY = laneY[0] - 84;
     desks = deskY.map(y => ({ x: CX, y })); chkIsles = [isle(CX, deskY)]; chkHead = { x: 715, y: deskY[0] };
-    kiosks = Array.from({ length: s.kiosks }, (_, i) => ({ x: 520 + i * 52, y: y0 + 62, dir: 1 as const }));
+    kiosks = Array.from({ length: s.kiosks }, (_, i) => ({ x: 520 + i * 52, y: y0 + KIOSK_GAP, dir: 1 as const }));
     lanes = laneY.map(y => ({ x: LX, y })); priLane = { x: LX, y: priY }; secHead = { x: 950, y: priY + 50 };
   } else {
     // two islands north and south of one shared queue in the middle: the next free desk or lane is picked from either
     const nN = Math.ceil(s.desks / 2), north = around(PC - off, nN, 58), south = around(PC + off, s.desks - nN, 58);
     desks = Array.from({ length: s.desks }, (_, i) => ({ x: CX, y: i % 2 ? south[i >> 1] : north[i >> 1] }));
     chkIsles = [isle(CX, north), isle(CX, south)]; chkHead = { x: 715, y: PC - 60 };
-    kiosks = Array.from({ length: s.kiosks }, (_, i) => i % 2 ? { x: 520 + (i >> 1) * 52, y: y1 - 62, dir: -1 as const } : { x: 520 + (i >> 1) * 52, y: y0 + 62, dir: 1 as const });
+    kiosks = Array.from({ length: s.kiosks }, (_, i) => i % 2 ? { x: 520 + (i >> 1) * 52, y: y1 - KIOSK_GAP, dir: -1 as const } : { x: 520 + (i >> 1) * 52, y: y0 + KIOSK_GAP, dir: 1 as const });
     lanes = Array.from({ length: s.lanes }, (_, i) => ({ x: LX, y: PC + (i % 2 ? 1 : -1) * (190 + (i >> 1) * 84) }));
     priLane = { x: LX, y: PC - 70 }; secHead = { x: 950, y: PC - 20 };
   }
@@ -86,9 +89,33 @@ function hall(s: AirportDef['slots'], split: boolean, y0: number, y1: number, of
   const laneYs = [...lanes.map(p => p.y), priLane.y], claimY = Math.max(...laneYs) + 110;
   const bagBottom = bagYs[bagYs.length - 1] + 40, kioskSouth = split && s.kiosks > 1;
   const fits = bagBottom + 16 <= y1 - 70 && claimY + 56 <= y1 - 46
-    && Math.min(...laneYs) - 22 >= y0 + 40 && Math.max(...laneYs) + 48 <= y1 - 40
-    && Math.min(...chkIsles.map(r => r.y0)) >= y0 + 240 && (!kioskSouth || bagYs[0] + 76 <= y1 - 235);
+    && Math.min(...laneYs) - 22 >= y0 + 112 && Math.max(...laneYs) + 48 <= y1 - 40
+    && Math.min(...chkIsles.map(r => r.y0)) >= y0 + 240 && (!kioskSouth || bagYs[0] + 76 <= y1 - 265);
   return { desks, chkIsles, chkHead, kiosks, lanes, priLane, secHead, bagYs, bagVia, claimY, fits };
+}
+
+/** Spots for the Decor tab, spread over the whole airport: the shop plaza, the check-in hall between its doors, the entrance of every straight pier,
+ *  and the garden inside a round hub. Zones are interleaved so the first pieces bought land in different places. */
+function placeDecor(o: { x1: number; y0: number; y1: number; shopsPerRow: number; pierYs: number[]; doors: number[]; ring?: Ring }): DecorSpot[] {
+  interface Cand { x: number; y: number; area: DecorArea; allow?: DecorId[] }
+  const zones: Cand[][] = [[], [], [], []], cols = Math.floor((o.x1 - 30 - 1185) / 70) + 1;
+  for (const py of o.pierYs) {
+    for (let k = 0; k < cols; k++) for (const dy of [-62, 62]) zones[0].push({ x: 1185 + k * 70, y: py + dy, area: 'plaza' });
+    if (!o.ring) for (const dy of [-62, 62]) zones[2].push({ x: o.x1 + 22, y: py + dy, area: 'gate', allow: ['plants', 'statue'] });   // between the plaza and the first holdroom
+  }
+  for (let i = 0; i + 1 < o.doors.length; i++) {   // halfway between two entrance doors, clear of the walk from each door to the check-in queue
+    const y = (o.doors[i] + o.doors[i + 1]) / 2; if (y > o.y0 + 150 && y < o.y1 - 150) zones[1].push({ x: 468, y, area: 'hall' });
+  }
+  if (o.ring?.full) for (const a of [-130, 130, -50, 50, -90, 90]) {
+    const r = o.ring, th = a * Math.PI / 180, rad = (r.Rm - 90) * .55; zones[3].push({ x: r.cx + rad * Math.cos(th), y: r.cy + rad * Math.sin(th), area: 'atrium' });
+  }
+  const order: Cand[] = []; for (let i = 0; zones.some(z => i < z.length); i++) for (const z of zones) if (i < z.length) order.push(z[i]);
+  // each spot takes the allowed type that is furthest behind its share (plants 3 : fountain 1 : statue 1 : aquarium 1), so every type appears even in small airports
+  const share: Record<DecorId, number> = { plants: 3, fountain: 1, statue: 1, aquarium: 1 }, made: Record<string, number> = {};
+  return order.map(c => {
+    const id = DECOR_PATTERN.filter(d => !c.allow || c.allow.includes(d)).reduce((a, b) => (made[b] ?? 0) / share[b] < (made[a] ?? 0) / share[a] ? b : a);
+    return { id, x: c.x, y: c.y, area: c.area, n: (made[id] = (made[id] ?? 0) + 1) - 1 };
+  });
 }
 
 /** All coordinates of an airport, generated from its slot counts and floor plan. Everything is a pure function of the definition. */
@@ -104,14 +131,15 @@ export function buildLayout(def: AirportDef): Layout {
   const lastGx = Math.max(...stands.map(t => t.gx)), pierEnd = ring ? ring.cx - ring.Rm : lastGx + 210;
   const inX = ring ? ring.cx + ring.Ro + 90 : pierEnd + 110, outX = inX + (ring ? 60 : 160), rx = outX + 160;
   const pierYs = [...new Set(stands.map(t => t.py))];
+  const doors = multi ? Array.from({ length: nDoors }, (_, i) => Math.round(y0 + 190 + i * (y1 - y0 - 380) / (nDoors - 1))) : [PC - 230, PC, PC + 230];
   const { desks, chkIsles, chkHead, kiosks, lanes, priLane, secHead, bagYs, bagVia, claimY } = h;
   const shops: ShopSlot[] = SHOPS.filter(d => d.slot < s.shopsPerRow)
     .map(d => ({ def: d, x: 1165 + d.slot * 90, fy: d.top ? y0 + 82 : y1 - 82, by: d.top ? y0 + 6 : y1 - 70, top: d.top }));
   return {
     W: rx + 120, H, PC, term: { x0: 420, x1, y0, y1 }, zone: { chk: 820, sec: 1110 },
-    road: { thru: 270, curb: 340 }, bays: Array.from({ length: Math.floor((y1 - 120 - 450) / 200) + 1 }, (_, i) => 450 + i * 200), doors: multi ? Array.from({ length: nDoors }, (_, i) => Math.round(y0 + 190 + i * (y1 - y0 - 380) / (nDoors - 1))) : [PC - 230, PC, PC + 230],
+    road: { thru: 270, curb: 340 }, bays: Array.from({ length: Math.floor((y1 - 120 - 450) / 200) + 1 }, (_, i) => 450 + i * 200), doors,
     pier: ring ? { x0: x1, x1: ring.cx + ring.Ro, y0: ring.cy - ring.Ro, y1: ring.cy + ring.Ro } : { x0: x1, x1: pierEnd, y0: Math.min(...pierYs) - 90, y1: Math.max(...pierYs) + 90 }, piers: pierYs.map(y => ({ y, x0: x1, x1: pierEnd })), ring,
     desks, chkIsles, chkHead, kiosks, bags: bagYs.map(y => ({ x: BX, y })), bagIsles: [isle(BX, bagYs)], bagHead: { x: BX - 45, y: bagYs[0] }, bagVia, bagWest: { x: BX - 20, y: bagYs[0] - 70 }, claims: Array.from({ length: s.claims }, (_, k) => ({ x: 960 + k * 70, y: claimY })), claimY, exitY: y1 - 36, boards: { dep: { x0: 436, y0: y0 + 2, x1: 640, y1: y0 + 44 }, arr: { x0: 850, y0: y0 + 44, x1: 1100, y1: y0 + 108 } }, secHead, lanes, priLane, secExit: 1104,
-    shops, decor: decorSpots(s.shopsPerRow, pierYs), tables: pierYs.flatMap(y => [y - 175, y - 110, y + 110, y + 175]), stands, tw: { in: 410, out: 250, inX, outX, rx }, rail: { y: 70, stopX: 1030, walkX: 845 },
+    shops, decor: placeDecor({ x1, y0, y1, shopsPerRow: s.shopsPerRow, pierYs, doors, ring }), tables: pierYs.flatMap(y => [y - 175, y - 110, y + 110, y + 175]), stands, tw: { in: 410, out: 250, inX, outX, rx }, rail: { y: 70, stopX: 1030, walkX: 845 },
   };
 }

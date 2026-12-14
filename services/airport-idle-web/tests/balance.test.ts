@@ -269,9 +269,10 @@ describe('baggage claim', () => {
       expect(l.claims.length, a.id).toBe(a.slots.claims); expect(l.claimY - lastLane, a.id).toBeGreaterThanOrEqual(100); expect(l.claimY + 56, a.id).toBeLessThan(l.exitY - 10); expect(l.exitY, a.id).toBeLessThan(l.term.y1);
     }
   });
-  it('claim upgrades wait for the transfer hub and the first belt', () => {
+  it('claim upgrades wait for the first belt, but not for the transfer hub', () => {
     const g = new GameStore(mem()); g.save.coins = 1e12; g.save.airports.pinewood.pax = 5000;
-    expect(g.upgradeState('claim').locked).toBe(true); expect(g.buy('claim')).toBe(false); expect(g.buy('transfer')).toBe(true); expect(g.buy('claim')).toBe(true);
+    expect(g.upgradeState('claimSpeed').locked).toBe(true); expect(g.buy('claimSpeed')).toBe(false);
+    expect(g.upgradeState('claim').locked).toBe(false); expect(g.buy('claim')).toBe(true);
     expect(g.upgradeState('claimSpeed').locked).toBe(false); expect(g.buy('claimSpeed')).toBe(true);
   });
 });
@@ -334,9 +335,17 @@ describe('decor', () => {
         expect(spots.map(s => s.n)).toEqual(spots.map((_, i) => i));
       }
       for (const s of l.decor) {
-        expect(s.x, a.id).toBeGreaterThan(l.zone.sec + 60); expect(s.x, a.id).toBeLessThan(l.term.x1); expect(s.y, a.id).toBeGreaterThan(l.term.y0 + 100); expect(s.y, a.id).toBeLessThan(l.term.y1 - 100);
-        for (const pr of l.piers) expect(Math.abs(s.y - pr.y), `${a.id} clear of the pier corridor`).toBeGreaterThan(40);
+        const rects = [l.boards.dep, l.boards.arr];
+        expect(s.y, a.id).toBeGreaterThan(l.term.y0 + 100); expect(s.y, a.id).toBeLessThan(l.term.y1 - 100);
+        if (s.area === 'plaza') { expect(s.x, a.id).toBeGreaterThan(l.zone.sec + 60); expect(s.x, a.id).toBeLessThan(l.term.x1); for (const pr of l.piers) expect(Math.abs(s.y - pr.y), `${a.id} clear of the pier corridor`).toBeGreaterThan(40); }
+        if (s.area === 'hall') { expect(s.x, a.id).toBeGreaterThan(l.term.x0); expect(s.x, a.id).toBeLessThan(l.zone.chk); for (const d of l.doors) expect(Math.abs(s.y - d), `${a.id} hall piece clear of a door`).toBeGreaterThan(80); }
+        if (s.area === 'gate') { expect(s.x, a.id).toBeGreaterThan(l.term.x1); expect(s.x, a.id).toBeLessThan(l.term.x1 + 45); }
+        for (const r of rects) expect(s.x > r.x0 - 30 && s.x < r.x1 + 30 && s.y > r.y0 - 30 && s.y < r.y1 + 30, `${a.id} ${s.area} piece on a wall board`).toBe(false);
+        for (const k of l.kiosks) expect(Math.hypot(s.x - k.x, s.y - k.y), `${a.id} piece beside a kiosk`).toBeGreaterThan(40);
       }
+      const areas = new Set(l.decor.map(s => s.area)); expect(areas.has('plaza') && areas.has('hall'), `${a.id} spreads beyond the plaza`).toBe(true);
+      if (a.plan === 'ring') expect(areas.has('atrium'), a.id).toBe(true);
+      if (!a.plan || a.plan === 'linear' || a.plan === 'twin' || a.plan === 'comb') expect(areas.has('gate'), a.id).toBe(true);
     }
   });
   it('each piece adds income, patience and satisfaction; the bigger the piece the more it gives', () => {

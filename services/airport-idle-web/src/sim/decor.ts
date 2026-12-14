@@ -1,5 +1,5 @@
-import { pierCount } from './plans';
 import type { AirportDef } from './config';
+import { buildLayout } from './layout';
 
 export type DecorId = 'plants' | 'fountain' | 'statue' | 'aquarium';
 /** A decoration type. Every owned piece adds `income` to all fees, `patience` to every line's patience and `happy` points to satisfaction. */
@@ -13,20 +13,15 @@ export const DECOR: DecorDef[] = [
 ];
 export const decorById = (id: string) => DECOR.find(d => d.id === id);
 
-export interface DecorSpot { id: DecorId; x: number; y: number; n: number }
-const PATTERN: DecorId[] = ['plants', 'fountain', 'plants', 'statue', 'plants', 'aquarium'];
+/** Where a spot is: the shop plaza, the check-in hall, the entrance of a pier, or the garden in the middle of a round hub. */
+export type DecorArea = 'plaza' | 'hall' | 'gate' | 'atrium';
+export interface DecorSpot { id: DecorId; x: number; y: number; n: number; area: DecorArea }
+/** The order in which types are handed to spots; a spot that cannot take a type (too big) passes it on to the next spot. */
+export const DECOR_PATTERN: DecorId[] = ['plants', 'fountain', 'plants', 'statue', 'plants', 'aquarium'];
 
-/** Display spots in the plaza, two rows beside every pier corridor. The type of each spot repeats a fixed pattern, so bigger plazas get more of everything.
- *  `pierY` gives the y of each pier line; `n` is the index of the spot among those of its own type (the nth plant, the nth fountain...). */
-export function decorSpots(shopsPerRow: number, pierY: number[]): DecorSpot[] {
-  const x1 = 1110 + shopsPerRow * 90 + 20, cols = Math.floor((x1 - 30 - 1185) / 70) + 1, count: Record<string, number> = {}, out: DecorSpot[] = [];
-  pierY.forEach((py, pi) => {
-    for (let k = 0; k < cols; k++) for (const [r, dy] of [[0, -62], [1, 62]] as const) {
-      const id = PATTERN[(pi * cols * 2 + k * 2 + r) % PATTERN.length];
-      out.push({ id, x: 1185 + k * 70, y: py + dy, n: count[id] = (count[id] ?? -1) + 1 });
-    }
-  });
-  return out;
+const rooms = new Map<string, DecorSpot[]>();
+/** How many pieces of one type an airport has room for (its layout decides where they can stand). */
+export function decorRoom(def: AirportDef, id: string) {
+  let spots = rooms.get(def.id); if (!spots) rooms.set(def.id, spots = buildLayout(def).decor);
+  return spots.filter(s => s.id === id).length;
 }
-/** How many pieces of one type an airport has room for. */
-export const decorRoom = (def: AirportDef, id: string) => decorSpots(def.slots.shopsPerRow, Array.from({ length: pierCount(def) }, (_, i) => i)).filter(s => s.id === id).length;

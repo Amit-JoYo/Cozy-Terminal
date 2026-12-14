@@ -225,7 +225,7 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
     g.fillStyle = '#d8c9a8'; g.beginPath(); g.arc(x, ty, 11, 0, 7); g.fill();
     g.fillStyle = '#b9a47c'; for (const a of [0, 1.57, 3.14, 4.71]) { g.beginPath(); g.arc(x + Math.cos(a) * 16, ty + Math.sin(a) * 16, 4, 0, 7); g.fill(); }
   }
-  for (const [x, y] of [[440, term.y0 + 20], [440, term.y1 - 20], [800, term.y0 + 20], [800, term.y1 - 20], [1130, PC - 50], [1130, PC + 50], [term.x1 - 15, PC - 230], [term.x1 - 15, PC + 230]]) {
+  for (const [x, y] of [[440, term.y0 + 70], [440, term.y1 - 20], [800, term.y0 + 20], [800, term.y1 - 20], [1130, PC - 50], [1130, PC + 50], [term.x1 - 15, PC - 230], [term.x1 - 15, PC + 230]]) {
     g.fillStyle = '#b8977a'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.fillStyle = '#5f9a55'; g.beginPath(); g.arc(x, y - 3, 8, 0, 7); g.fill();
   }
 
