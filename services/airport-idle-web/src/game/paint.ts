@@ -179,6 +179,13 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
   if (l.claims.length) sign(g, 995, l.claimY - 72, t('BAGGAGE CLAIM'));
   g.fillStyle = '#2E8B57'; rr(g, 386, l.exitY - 40, 18, 80, 4); g.fill();
   g.save(); g.translate(395, l.exitY); g.rotate(-Math.PI / 2); txt(g, t('ARRIVALS'), 0, 4, '#fff', 11, 'center', 800); g.restore();
+  for (const [b, r, cities] of [['DEPARTURES', l.boards.dep, 'TO'], ['ARRIVALS', l.boards.arr, 'FROM']] as const) {
+    g.fillStyle = 'rgba(0,0,0,.25)'; rr(g, r.x0 + 2, r.y0 + 3, r.x1 - r.x0, r.y1 - r.y0, 5); g.fill();
+    g.fillStyle = '#1d2a33'; rr(g, r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, 5); g.fill();
+    g.fillStyle = '#2c3f4c'; g.fillRect(r.x0 + 3, r.y0 + 11, r.x1 - r.x0 - 6, 1);
+    txt(g, t(b), r.x0 + 6, r.y0 + 9, '#f2a541', 8, 'left', 900);
+    for (const [lab, dx] of [[t('FLIGHT'), 6], [t(cities), 50], [t('GATE'), r.x1 - r.x0 - 82], [t('STATUS'), r.x1 - r.x0 - 52]] as const) txt(g, lab, r.x0 + dx, r.y0 + 9, '#8fa3b0', 5, 'left', 800);
+  }
   for (const r of l.chkIsles) {
     g.fillStyle = '#9aa5ab'; rr(g, r.x0 + 18, r.y0, 12, r.y1 - r.y0, 4); g.fill(); g.fillStyle = '#c9d1d6'; rr(g, r.x0, r.y0, 16, r.y1 - r.y0, 4); g.fill();
   }
@@ -225,7 +232,7 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
     g.fillStyle = '#c8472f'; g.fillRect(8, ry - 18, 26, 4); g.fillStyle = '#e9e9e2'; for (let x = 238; x < 372; x += 14) g.fillRect(x, ry - 16, 6, 32);
   }
   // signs and decor
-  sign(g, 620, 336, t('CHECK-IN')); sign(g, 965, 336, t('SECURITY')); sign(g, 1110 + (term.x1 - 1110) / 2, PC - 230, t('SHOPS & DINING')); for (const [k, pr] of l.piers.entries()) { const n = l.stands.filter(s => !s.transfer && s.py === pr.y).length; sign(g, term.x1 + 50, pr.y - 125, k ? t('GATES C1-C{n}  >>', { n }) : t('GATES B1-B{n}  >>', { n })); }
+  sign(g, 735, 336, t('CHECK-IN')); sign(g, 965, 336, t('SECURITY')); sign(g, 1110 + (term.x1 - 1110) / 2, PC - 230, t('SHOPS & DINING')); for (const [k, pr] of l.piers.entries()) { const n = l.stands.filter(s => !s.transfer && s.py === pr.y).length; sign(g, term.x1 + 50, pr.y - 125, k ? t('GATES C1-C{n}  >>', { n }) : t('GATES B1-B{n}  >>', { n })); }
   g.fillStyle = '#1F7A8C'; rr(g, 386, PC - 50, 18, 100, 4); g.fill();
   g.save(); g.translate(395, PC); g.rotate(-Math.PI / 2); txt(g, t('DEPARTURES'), 0, 4, '#fff', 11, 'center', 800); g.restore();
   const hx = term.x1 + 120;

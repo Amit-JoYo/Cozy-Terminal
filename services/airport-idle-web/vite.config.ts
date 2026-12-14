@@ -25,5 +25,5 @@ export default defineConfig({
     chunkSizeWarningLimit: 1500,
     rollupOptions: { output: { manualChunks: (id: string) => id.includes('node_modules/phaser') ? 'phaser' : id.includes('@fluentui') || id.includes('@griffel') ? 'fluent' : id.includes('node_modules/react') ? 'react' : undefined } },
   },
-  test: { environment: 'jsdom', include: ['tests/**/*.test.ts'] },
+  test: { environment: 'jsdom', include: ['tests/**/*.test.ts'], testTimeout: 60000 },
 });

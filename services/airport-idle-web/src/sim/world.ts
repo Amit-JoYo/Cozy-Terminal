@@ -121,7 +121,7 @@ export class World {
     if (lv(ap.up, 'transfer') > 0 && !this.arrival && ts) this.arrival = this.mkGate(ts, 20);
   }
   private mkGate(s: Pick<Gate, 'i' | 'name' | 'gx' | 'top' | 'transfer' | 'py' | 'lane' | 'outer' | 'intl'>, t: number): Gate {
-    return { ...s, hall: [], gq: [], cab: [], coming: 0, state: 'away', t, plane: null, br: 0, called: 0, seated: 0, cap: 12, order: [], call: 0, scanning: null, scan: 0, n: 0, emit: 0, party: null, kind: 'narrow', scale: 1, walking: 0, flight: null, arrived: 0 };
+    return { ...s, hall: [], gq: [], cab: [], coming: 0, state: 'away', t, plane: null, br: 0, called: 0, seated: 0, cap: 12, order: [], call: 0, scanning: null, scan: 0, n: 0, emit: 0, party: null, kind: 'narrow', scale: 1, walking: 0, flight: null, outbound: null, arrived: 0 };
   }
 
   /* ----- helpers shared with flights.ts ----- */

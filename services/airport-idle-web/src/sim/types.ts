@@ -30,7 +30,7 @@ export interface Gate extends Stand {
   hall: Pax[]; gq: Pax[]; cab: Pax[]; coming: number; state: GateState; t: number; plane: Plane | null; br: number;
   called: number; seated: number; cap: number; order: number[]; call: number; scanning: Pax | null; scan: number;
   n: number; emit: number; party: Party | null; kind: PlaneKind; scale: number; walking: number;
-  flight: Flight | null; arrived: number;
+  flight: Flight | null; outbound: Flight | null; arrived: number;
 }
 export interface Vehicle {
   type: 'car' | 'taxi' | 'van' | 'bus'; w: number; h: number; col: string; x: number; y: number;

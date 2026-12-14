@@ -7,6 +7,7 @@ import type { Hooks } from '../src/sim/world';
 import { freshAirport } from '../src/state/save';
 import { GameStore } from '../src/state/store';
 import { ACHIEVEMENTS as ACH } from '../src/state/achievements';
+import { arrivalRows, departureRows } from '../src/sim/boards';
 import { mulberry32 } from '../src/sim/util';
 
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } } as unknown as Storage; };
@@ -268,4 +269,18 @@ describe('international flights', () => {
     run(w, 2400, () => { if (i1.state === 'boarding' && i1.cap > seats) { seats = i1.cap; kind = i1.kind; } });
     expect(seats).toBe(w.st.cap * 2); expect(kind).toBe('wide'); expect(flights).toBeGreaterThan(3);
   });
+});
+describe('flight boards', () => {
+  it('list boarding flights first and landings first, with a flight number, a city and a gate', () => {
+    const w = mk(0, { gate: 3, desk: 2, lane: 2, taxiRate: 8, taxiSize: 6, transfer: 1 }); const dep = new Set<string>(), arr = new Set<string>(); let ordered = true;
+    run(w, 1500, () => {
+      const d = departureRows(w), a = arrivalRows(w);
+      for (const r of d) { dep.add(r.status); expect(r.no).toMatch(/^[A-Z]{2} \d{3}$/); expect(r.city.length).toBeGreaterThan(2); expect(w.gates.some(g => g.name === r.gate)).toBe(true); }
+      for (const r of a) arr.add(r.status);
+      const boarding = d.findIndex(r => r.status === 'BOARDING'), gone = d.findIndex(r => r.status === 'DEPARTED');
+      if (boarding >= 0 && gone >= 0 && boarding > gone) ordered = false;
+    });
+    expect(ordered).toBe(true); expect(dep.has('BOARDING')).toBe(true); expect(dep.has('DEPARTED')).toBe(true); expect(arr.has('LANDED')).toBe(true);
+    expect(departureRows(w, 2).length).toBeLessThanOrEqual(2);
+  }, 60000);
 });

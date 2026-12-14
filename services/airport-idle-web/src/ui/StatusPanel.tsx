@@ -6,10 +6,33 @@ import { useStore } from './hooks';
 import { CAB_H, CAB_W, drawCabin } from '../game/cabin';
 import { fmtShort, mmss } from '../sim/util';
 import { SHOP_CHANCE, termLevel } from '../sim/stats';
+import { arrivalRows, departureRows } from '../sim/boards';
+import type { BoardRow } from '../sim/boards';
 import { getLang, t } from '../i18n';
 
 const stat = (per: number, busy: number, crit: number): [string, 'success' | 'warning' | 'danger'] => per >= crit ? ['Critical', 'danger'] : per >= busy ? ['Busy', 'warning'] : ['OK', 'success'];
 const shortShop = (name: string) => getLang() === 'he' ? t(name) : name.split(' ')[0];
+
+const BOARD_TONE: Record<string, string> = { BOARDING: 'go', 'GATE CLOSING': 'warn', DEPARTED: 'dim', SCHEDULED: '', LANDING: 'info', LANDED: 'go', ARRIVED: 'dim', CONNECTING: 'xfer' };
+/** The two flight boards as readable lists: departures and arrivals with flight, city, gate and status. */
+function Board({ title, from, rows }: { title: string; from: boolean; rows: BoardRow[] }) {
+  return (
+    <div className="board">
+      <b className="btitle">{title}</b>
+      <div className="bhead"><span>{t('FLIGHT')}</span><span>{from ? t('FROM') : t('TO')}</span><span>{t('GATE')}</span><span>{t('STATUS')}</span></div>
+      {rows.length ? rows.map(r => <div key={r.no + r.gate} className={'brow ' + (r.hot ? 'hot' : '')}><span className="bno">{r.no}</span><span className={r.intl ? 'intl' : ''}>{t(r.city)}{r.intl ? ' ✈' : ''}</span><span>{r.gate}</span><span className={'bst ' + BOARD_TONE[r.status]}>{t(r.status)}</span></div>) : <div className="brow dim"><span>{t('No flights yet')}</span></div>}
+    </div>
+  );
+}
+export function FlightBoards() {
+  const store = useStore(), w = store.world;
+  return (
+    <section className="card boards">
+      <Board title={t('Departures')} from={false} rows={departureRows(w, 6)} />
+      <Board title={t('Arrivals')} from rows={arrivalRows(w, 6)} />
+    </section>
+  );
+}
 
 export function CabinView() {
   const store = useStore(), ref = useRef<HTMLCanvasElement>(null);
@@ -78,6 +101,7 @@ export function StatusPanel() {
         <Station icon="plane" name={t('Gates & boarding')} line={`${gates} · ${t('{n} at gates', { n: hq })}`} per={hq / w.gates.length} bar={30} status={sG} earned={ap.byStation.gate} />
         {w.arrival ? <div className="station"><div className="ic"><Icon n="link" /></div><div className="meta"><b>{t('Transfer hub')}</b><small>{w.arrival.state === 'away' ? t('Next connecting flight in {n}s', { n: Math.max(0, Math.ceil(w.arrival.t)) }) : t('A1: {state}', { state: t(w.arrival.state) })}</small></div><Badge appearance="tint" color="success">{t('Active')}</Badge></div> : null}
       </div>
+      <FlightBoards />
       <CabinView />
       <h5>{t('Arrivals feed')}</h5>
       <ul className="feed">{w.feed.length ? w.feed.map((f, i) => <li key={i}><small>{t('D{d}', { d: f.d })} {Math.floor(f.t / 60)}:{String(f.t % 60).padStart(2, '0')}</small> {f.msg}</li>) : <li><small>{t('Waiting for the first arrival...')}</small></li>}</ul>

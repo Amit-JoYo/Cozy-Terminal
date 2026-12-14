@@ -124,6 +124,7 @@ export const HE_BUILD: Record<string, string> = {
   'Gates': 'שְׁעָרִים',
   'Aircraft': 'מְטוֹסִים',
   'Arrivals': 'הַגָּעוֹת',
+  'Departures': 'יְצִיאוֹת',
 
   // Arrival channels (CHANNELS[].name in sim/config.ts)
   'Taxis': 'מוֹנִיּוֹת',

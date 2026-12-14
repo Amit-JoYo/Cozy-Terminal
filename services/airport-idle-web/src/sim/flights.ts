@@ -68,7 +68,7 @@ export function runGates(w: World, dt: number) {
       if (w.storm) { g.t = Math.max(g.t, 1 + g.i * 3); continue; }
       if (g.t <= 0) {
         const kind = g.intl ? 'wide' : st.kind;
-        g.state = 'arriving'; g.kind = kind; g.scale = PLANE_SCALE[kind]; g.flight = newFlight(w.rng, !!g.intl); w.hooks.sfx('jet');
+        g.state = 'arriving'; g.kind = kind; g.scale = PLANE_SCALE[kind]; g.flight = newFlight(w.rng, !!g.intl); g.outbound = newFlight(w.rng, !!g.intl); w.hooks.sfx('jet');
         g.plane = newPlane(LIVERY[g.i % LIVERY.length], inboundPath(lay, g), () => startDeplaning(w, g), kind);
         w.planes.push(g.plane);
       }
@@ -99,7 +99,7 @@ export function runGates(w: World, dt: number) {
       }
       cabinStep(w, g, dt);
       const busy = g.gq.length || g.walking > 0 || g.cab.some(c => c.cs !== 'seated');
-      if ((!open || g.seated >= g.cap) && !busy) { g.state = 'closing'; w.hooks.track('flight'); { const f = g.flight; w.say(f ? (g.seated === 1 ? t('Flight {no} to {city} is departing with 1 passenger', { no: f.no, city: t(f.city) }) : t('Flight {no} to {city} is departing with {n} passengers', { no: f.no, city: t(f.city), n: g.seated })) : t('Flight from {name} departing with {n} passengers', { name: g.name, n: g.seated })); } w.hooks.sfx('chime'); }
+      if ((!open || g.seated >= g.cap) && !busy) { g.state = 'closing'; w.hooks.track('flight'); { const f = g.outbound; w.say(f ? (g.seated === 1 ? t('Flight {no} to {city} is departing with 1 passenger', { no: f.no, city: t(f.city) }) : t('Flight {no} to {city} is departing with {n} passengers', { no: f.no, city: t(f.city), n: g.seated })) : t('Flight from {name} departing with {n} passengers', { name: g.name, n: g.seated })); } w.hooks.sfx('chime'); }
     } else if (g.state === 'closing') {
       if (g.br <= 0 && !w.storm) { g.state = 'pushback'; depart(w, g, () => { g.state = 'away'; g.t = st.gateWait * (g.intl ? INTL_WAIT_MUL : 1); }); }
     }
@@ -115,6 +115,7 @@ export function runArrival(w: World, dt: number) {
     if (w.storm) { a.t = Math.max(a.t, 1 + a.i * 3); return; }
     if (a.t <= 0) {
       a.state = 'arriving'; a.kind = w.st.kind; a.scale = PLANE_SCALE[a.kind]; w.hooks.sfx('jet');
+      a.flight = newFlight(w.rng, true);
       a.plane = newPlane(LIVERY[5], inboundPath(lay, a), () => {
         const ar = w.st.arr.xfer; a.state = 'deplane'; a.n = Math.max(1, Math.round(intIn(w.rng, ar.min, ar.max) * ar.size)); a.emit = .3; a.party = w.newParty(a.n);
         w.say(t('Connecting flight parked at A1: {n} transfer passengers', { n: a.n })); w.hooks.toast(t('Connecting flight arrived with {n} passengers', { n: a.n })); w.hooks.sfx('chime');
