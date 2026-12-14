@@ -18,6 +18,8 @@ People and backgrounds stay generated.
 | File | Fit (w×h, game px) | Notes |
 | --- | --- | --- |
 | `desk.png` | 18×36 | check-in desk, long side vertical |
+| `bagdrop.png` | 18×36 | bag-drop counter with a short conveyor belt and suitcases, long side vertical |
+| `claim.png` | 28×98 | baggage-claim carousel (oval belt with suitcases), long side vertical |
 | `kiosk.png`, `kiosk_on.png` | 18×26 | self check-in kiosk, idle / lit screen |
 | `lane.png`, `lane_priority.png` | 100×42 | security lane with scanner belt, normal / priority (blue-gold) |
 | `shop.png` (or `shop_<id>.png`) | 80×64 | awning along the BOTTOM edge |
@@ -44,6 +46,8 @@ People and backgrounds stay generated.
 Append one of these after the style guide:
 
 - **desk**: "an airport check-in desk with a small monitor and a luggage scale, long side vertical, front facing up"
+- **bagdrop**: "an airport bag-drop counter with a short conveyor belt carrying two suitcases and a tag printer, long side vertical"
+- **claim**: "an airport baggage claim carousel seen from above, long oval conveyor with a few suitcases, vertical"
 - **kiosk / kiosk_on**: "a self check-in kiosk with a small touchscreen, screen dark / screen glowing mint green"
 - **lane**: "an airport security lane: conveyor belt with grey trays, x-ray tunnel in the middle, metal detector arch at the top, wider than tall"
 - **lane_priority**: same, with blue and gold accents and a small star sign

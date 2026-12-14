@@ -68,7 +68,16 @@ describe('floor plans', () => {
       expect(departed, a.id).toBeGreaterThan(a.slots.gates);
     }
   }, 120000);
-  it('twin-pier airports name their gates B and C and share the lane between the piers', () => {
+  it('a busy twin-pier airport never gridlocks on the shared taxi lane', () => {
+    const a = AIRPORTS.find(x => x.id === 'dragon')!;
+    const up = { gate: a.slots.gates - 1, sched: 4, desk: 7, lane: 6, kiosk: 4, taxiRate: 20, taxiSize: 20, van: 1, vanRate: 20, vanSize: 20, bus: 1, busRate: 20, busSize: 20, rows: 7, speedc: 30, scan: 30, board: 30, chkQuick: 30, secQuick: 30, boardQuick: 30 };
+    for (const seed of [6, 7, 8]) {   // seed 6 used to leave two aircraft nose to nose for ever
+      const w = mk(a.idx, up, seed); let departed = 0, last = 0, t = 0;
+      w.hooks = { ...w.hooks, track(m: string) { if (m === 'flight') { departed++; last = t; } } };
+      for (; t < 3000; t += .05) { w.step(.05); expect(t - last, `seed ${seed} stalled at ${Math.round(t)}s`).toBeLessThan(400); }
+      expect(departed, `seed ${seed}`).toBeGreaterThan(200);
+    }
+  }, 120000);  it('twin-pier airports name their gates B and C and share the lane between the piers', () => {
     const twin = AIRPORTS.filter(a => a.plan === 'twin'); expect(twin.length).toBeGreaterThan(0);
     for (const a of twin) {
       const l = mk(a.idx, {}).lay; expect(new Set(l.piers.map(p => p.y)).size).toBe(2);

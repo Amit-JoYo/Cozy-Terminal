@@ -50,19 +50,14 @@ const isle = (x: number, ys: number[]): Rect => ({ x0: x + 4, x1: x + 34, y0: Ma
 /** `n` positions spread round a centre, `gap` apart. */
 const around = (c: number, n: number, gap: number) => Array.from({ length: n }, (_, k) => c + (k - (n - 1) / 2) * gap);
 
-/** All coordinates of an airport, generated from its slot counts and floor plan. Everything is a pure function of the definition. */
-export function buildLayout(def: AirportDef): Layout {
-  const s = def.slots, twin = def.plan === 'twin', split = def.halls === 'split', y0 = 330;
-  // a big hall (many desks and bag counters) needs more room south of the desks for the bag drop, so the whole terminal grows
-  const extra = twin ? 0 : Math.max(0, Math.ceil((Math.max(872 + 58 * (s.desks - 1) + 116 * (s.bags - 1), 790 + 84 * (s.lanes - 1)) - 1170) / 2) * 2);
-  const y1 = twin ? 1850 : 1170 + extra, H = twin ? 2180 : 1500 + extra, PC = (y0 + y1) / 2;
-  const plazaW = s.shopsPerRow * 90 + 20, x1 = 1110 + plazaW;
-  const stands = makeStands(s.gates, x1, twin, PC);
-  const lastGx = Math.max(...stands.map(t => t.gx)), pierEnd = lastGx + 210;
-  const inX = pierEnd + 110, outX = inX + 160, rx = outX + 160;
-  const pierYs = [...new Set(stands.map(t => t.py))];
-  const CX = 760, LX = 990;
+interface Hall {
+  desks: Pt[]; chkIsles: Rect[]; chkHead: Pt; kiosks: KioskSpot[]; lanes: Pt[]; priLane: Pt; secHead: Pt; bagYs: number[]; bagVia: Pt; claimY: number; fits: boolean;
+}
+const CX = 760, LX = 990, BX = 660;
 
+/** Check-in, bag drop, security and baggage claim for a terminal whose floor runs from y0 to y1; `fits` says whether everything has room. */
+function hall(s: AirportDef['slots'], split: boolean, y0: number, y1: number, off: number): Hall {
+  const PC = (y0 + y1) / 2;
   let desks: Pt[], chkIsles: Rect[], chkHead: Pt, kiosks: KioskSpot[], lanes: Pt[], priLane: Pt, secHead: Pt;
   if (!split) {
     const deskY = around(PC, s.desks, 58), laneY = around(PC, s.lanes, 84), priY = laneY[0] - 84;
@@ -71,16 +66,36 @@ export function buildLayout(def: AirportDef): Layout {
     lanes = laneY.map(y => ({ x: LX, y })); priLane = { x: LX, y: priY }; secHead = { x: 950, y: priY + 50 };
   } else {
     // two islands north and south of one shared queue in the middle: the next free desk or lane is picked from either
-    const nN = Math.ceil(s.desks / 2), north = around(PC - 240, nN, 58), south = around(PC + 240, s.desks - nN, 58);
+    const nN = Math.ceil(s.desks / 2), north = around(PC - off, nN, 58), south = around(PC + off, s.desks - nN, 58);
     desks = Array.from({ length: s.desks }, (_, i) => ({ x: CX, y: i % 2 ? south[i >> 1] : north[i >> 1] }));
     chkIsles = [isle(CX, north), isle(CX, south)]; chkHead = { x: 715, y: PC - 60 };
     kiosks = Array.from({ length: s.kiosks }, (_, i) => i % 2 ? { x: 520 + (i >> 1) * 52, y: y1 - 62, dir: -1 as const } : { x: 520 + (i >> 1) * 52, y: y0 + 62, dir: 1 as const });
     lanes = Array.from({ length: s.lanes }, (_, i) => ({ x: LX, y: PC + (i % 2 ? 1 : -1) * (190 + (i >> 1) * 84) }));
     priLane = { x: LX, y: PC - 70 }; secHead = { x: 950, y: PC - 20 };
   }
-  const chkEnd = Math.max(...chkIsles.map(r => r.y1)), BX = 660, bagVia = { x: Math.max(...chkIsles.map(r => r.x1)) + 14, y: chkEnd + 36 };
+  const chkEnd = Math.max(...chkIsles.map(r => r.y1)), bagVia = { x: Math.max(...chkIsles.map(r => r.x1)) + 14, y: chkEnd + 36 };
   const bagYs = Array.from({ length: s.bags }, (_, k) => chkEnd + 105 + k * 58);   // the bag drop sits south of every desk island
-  const claimY = Math.max(...lanes.map(p => p.y), priLane.y) + 110;
+  const laneYs = [...lanes.map(p => p.y), priLane.y], claimY = Math.max(...laneYs) + 110;
+  const bagBottom = bagYs[bagYs.length - 1] + 40, kioskSouth = split && s.kiosks > 1;
+  const fits = bagBottom + 16 <= y1 - 70 && claimY + 56 <= y1 - 46
+    && Math.min(...laneYs) - 22 >= y0 + 40 && Math.max(...laneYs) + 48 <= y1 - 40
+    && Math.min(...chkIsles.map(r => r.y0)) >= y0 + 240 && (!kioskSouth || bagYs[0] + 76 <= y1 - 235);
+  return { desks, chkIsles, chkHead, kiosks, lanes, priLane, secHead, bagYs, bagVia, claimY, fits };
+}
+
+/** All coordinates of an airport, generated from its slot counts and floor plan. Everything is a pure function of the definition. */
+export function buildLayout(def: AirportDef): Layout {
+  const s = def.slots, twin = def.plan === 'twin', split = def.halls === 'split', y0 = 330, off = twin ? 240 : 170;
+  // a bigger hall (more desks, bag counters, lanes) simply gets a taller terminal: the smallest one in which everything fits
+  let y1 = twin ? 1850 : 1170, h = hall(s, split, y0, y1, off);
+  if (!twin) while (!h.fits && y1 < 3600) { y1 += 2; h = hall(s, split, y0, y1, off); }
+  const H = twin ? 2180 : y1 + 330, PC = (y0 + y1) / 2;
+  const plazaW = s.shopsPerRow * 90 + 20, x1 = 1110 + plazaW;
+  const stands = makeStands(s.gates, x1, twin, PC);
+  const lastGx = Math.max(...stands.map(t => t.gx)), pierEnd = lastGx + 210;
+  const inX = pierEnd + 110, outX = inX + 160, rx = outX + 160;
+  const pierYs = [...new Set(stands.map(t => t.py))];
+  const { desks, chkIsles, chkHead, kiosks, lanes, priLane, secHead, bagYs, bagVia, claimY } = h;
   const shops: ShopSlot[] = SHOPS.filter(d => d.slot < s.shopsPerRow)
     .map(d => ({ def: d, x: 1165 + d.slot * 90, fy: d.top ? y0 + 82 : y1 - 82, by: d.top ? y0 + 6 : y1 - 70, top: d.top }));
   return {
