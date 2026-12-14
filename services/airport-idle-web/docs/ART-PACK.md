@@ -23,20 +23,21 @@ Art is scaled to fit its box without stretching, so a slightly different proport
 
 ## Status: what is done and what is still missing
 
-Done (in `public/art/`): `desk`, `bagdrop`, `claim`, `kiosk`, `kiosk_on`, `lane`, `lane_priority`, `tug`, `cart`, `loader`, `fuel_truck`, `bridge_cab`, `train`, `vehicle_car`, `vehicle_taxi`, `vehicle_van`, `vehicle_bus`, `plane_regional`, `plane_narrow`, `plane_wide`, `shop1` to `shop6`, `decor_plants`, `coffee_table`.
+Done (in `public/art/`): `desk`, `bagdrop`, `claim`, `kiosk`, `kiosk_on`, `lane`, `lane_priority`, `tug`, `cart`, `loader`, `fuel_truck`, `bridge_cab`, `train`, `vehicle_car`, `vehicle_taxi`, `vehicle_van`, `vehicle_bus`, `plane_regional`, `plane_narrow`, `plane_wide`, `shop1` to `shop6`, `shop_coffee`, `shop_news`, `shop_food`, `shop_pharma`, `shop_duty`, `shop_lounge`, `shop_toys`, `shop_tech`, `shop_spa`, `decor_plants`, `decor_fountain1` to `3`, `decor_statue1` to `6`, `decor_aquarium1` to `3`, `coffee_table`.
 
-Still missing, in order of how much the player will notice:
+Still missing (all optional):
 
-| File | Used for | Fit (game px) | Prompt |
-| --- | --- | --- | --- |
-| `decor_fountain.png` | Decor tab, fountain (the biggest piece) | 54×54, square | see below |
-| `decor_statue.png` | Decor tab, statue | 32×32, square | see below |
-| `decor_aquarium.png` | Decor tab, aquarium | 60×28, wide | see below |
-| `shop_food.png`, `shop_lounge.png`, `shop_tech.png`, `shop_spa.png` | shops that today reuse another shop's picture | 80×64 | see "Shop prompts" |
-| `shop_coffee.png`, `shop_news.png`, `shop_books.png`, `shop_toys.png`, `shop_duty.png`, `shop_pharma.png` | optional: a picture made for exactly that shop (replaces the shared `shop1` to `shop6`) | 80×64 | see "Shop prompts" |
-| `bench.png` | not used yet (planned for the gate holdrooms) | about 80×30 | already made |
+| File | Used for | Fit (game px) |
+| --- | --- | --- |
+| `shop_books.png` | the bookshop; until then it shows `shop2` | 80×64 |
+| `bench.png` | not used yet (planned for the gate holdrooms); the picture is already made | about 80×30 |
+| more `decor_plants<N>.png` | the plants have one picture; extra numbered ones would vary them | 30×30 |
 
 Decor pieces are placed on the plaza floor, so they are drawn straight from above like everything else, with no front or back.
+
+### Variants
+
+A decor piece can have several numbered pictures (`decor_statue1.png`, `decor_statue2.png`, and so on, no gaps). The first piece you buy uses number 1, the second number 2, and it wraps round when you own more pieces than pictures. With a single unnumbered `decor_statue.png` every statue looks the same.
 
 ### Decor prompts
 
@@ -45,8 +46,7 @@ Paste the style guide first, then:
 - **decor_fountain**: "a round plaza fountain seen from directly above: a wide stone basin with turquoise water, a smaller raised bowl in the middle, a gentle spray shown as white ripples and droplets, a few coins glinting, cream stone rim, perfectly circular, square image"
 - **decor_statue**: "a small ornamental statue on a square stone plinth seen from directly above, a stylised bronze-green airplane sculpture with swept wings on the plinth, the plinth corners rounded, a tiny cream plaque on the front edge, square image"
 - **decor_aquarium**: "a long rectangular indoor aquarium seen from directly above, wider than tall: a dark teal wooden frame, bright blue water with a few colourful cartoon fish, green seaweed and a small treasure chest, a glass lid with a soft shine, wide image"
-
-If you want the plants again with a matching look: **decor_plants**: "a round terracotta planter with a leafy green plant seen from directly above, square image".
+- **decor_plants**: "a round terracotta planter with a leafy green plant seen from directly above, square image"
 
 ### Shop prompts
 
@@ -62,12 +62,11 @@ All shops share one look: a small storefront seen from above with an awning alon
 - **shop_toys**: "toy shelves with plush animals, building blocks and toy airplanes, a bright play mat, a cash desk"
 - **shop_tech**: "glass tables with phones, tablets and headphones, a wall of screens, a cash desk"
 - **shop_spa**: "massage chairs and a treatment bed with towels, candles, orchids, a bamboo screen, a reception desk"
-
 ## Extra files the game also uses
 
 - `shop1.png` to `shop6.png`: six generic storefronts, shared between the ten shops (news = 1, books = 2, coffee and food = 3, toys and tech = 4, duty free and lounge = 5, pharmacy and spa = 6). A `shop_<id>.png` (for example `shop_coffee.png`) wins over these.
 - `coffee_table.png`: the café tables in the plaza (about 52 px wide, chairs left and right).
-- `decor_plants.png`, `decor_fountain.png`, `decor_statue.png`, `decor_aquarium.png`: the Decor tab pieces.
+- `decor_plants`, `decor_fountain`, `decor_statue`, `decor_aquarium`: the Decor tab pieces, one file or several numbered ones (see Variants).
 - `bench.png` is not used yet.
 
 ## Rules

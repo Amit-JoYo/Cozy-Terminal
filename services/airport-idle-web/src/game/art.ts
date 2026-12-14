@@ -6,6 +6,8 @@ import { SHOPS } from '../sim/config';
  */
 const pack = new Map<string, HTMLImageElement>();
 export const artCount = () => pack.size;
+/** How many numbered variants of a piece exist (decor_statue1, decor_statue2, ...), so each placed piece can look different. */
+export function artVariants(base: string) { let n = 0; while (pack.has(base + (n + 1))) n++; return n; }
 export const getArt = (...names: string[]) => { for (const n of names) { const i = pack.get(n); if (i) return i; } return null; };
 
 export async function loadArtPack(): Promise<number> {
@@ -29,6 +31,8 @@ const VEH: Record<string, [number, number]> = { car: [24, 44], taxi: [24, 44], v
 
 /** Maps an internal texture key to the art file that may replace it. All vehicles, people and planes are drawn FACING UP in art files. */
 export function artSpec(key: string): ArtSpec | null {
+  const dv = /^(dc_(?:plants|fountain|statue|aquarium))(\d+)$/.exec(key);   // a numbered variant of a decor piece
+  if (dv) { const base = artSpec(dv[1]); return base && { ...base, names: ['decor_' + dv[1].slice(3) + dv[2], ...base.names] }; }
   switch (key) {
     case 'st_desk': return { names: ['desk'], fit: [2, 2, 18, 36] };
     case 'st_bag': return { names: ['bagdrop'], fit: [2, 2, 18, 36] };

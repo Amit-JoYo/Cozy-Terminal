@@ -140,7 +140,7 @@ export class Renderer {
     w.lay.decor.forEach((s, i) => {
       const d = decorById(s.id)!, owned = this.store.upLevel(s.id);
       if (s.n < owned) {
-        const tex = decorTex(this.scene, s.id);
+        const tex = decorTex(this.scene, s.id, s.n);
         this.sp.put('dc' + i, tex, s.x, s.y, { depth: 1.3 });
         if (s.id === 'fountain') { const ph = (tm * .8 + i * .37) % 1; g.lineStyle(1.5, 0xffffff, .55 * (1 - ph)); g.strokeCircle(s.x, s.y, 5 + ph * 14); }
       } else if (s.n === owned && !shown.has(s.id) && w.level >= (this.store.upgradeState(s.id).u.unlock ?? 0)) {

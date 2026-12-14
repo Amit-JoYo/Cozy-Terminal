@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { PCOLS } from '../sim/world';
-import { artSpec, getArt } from './art';
+import { artSpec, artVariants, getArt } from './art';
 import { getLang, t } from '../i18n';
 import { textDir } from './paint';
 
@@ -129,25 +129,26 @@ export const claimTex = (s: Phaser.Scene) => makeTex(s, 'st_claim', 34, 104, c =
   const bags: [number, number, string][] = [[6, 14, '#8b5a3c'], [18, 30, '#4d6fa8'], [6, 56, '#c8472f'], [18, 74, '#2e8b57']];
   for (const [x, y, col] of bags) { c.fillStyle = col; rr(c, x, y, 5, 9, 1.5); c.fill(); }
 });
-export const decorTex = (s: Phaser.Scene, id: string) => {
+export const decorTex = (s: Phaser.Scene, id: string, n = 0) => {
+  const v = artVariants('decor_' + id), suffix = v ? String(n % v + 1) : '';   // the nth piece uses the nth picture when there are several
   switch (id) {
-    case 'plants': return makeTex(s, 'dc_plants', 32, 32, c => {
+    case 'plants': return makeTex(s, 'dc_plants' + suffix, 32, 32, c => {
       c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.arc(17, 18, 12, 0, 7); c.fill();
       c.fillStyle = '#b9704a'; c.beginPath(); c.arc(16, 16, 11, 0, 7); c.fill(); c.fillStyle = '#8a4f33'; c.beginPath(); c.arc(16, 16, 8, 0, 7); c.fill();
       for (const [x, y, r, col] of [[12, 12, 7, '#4f9a55'], [20, 13, 7, '#5fae62'], [15, 20, 7, '#3f8a4b'], [17, 15, 5, '#79c27a']] as const) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     });
-    case 'fountain': return makeTex(s, 'dc_fountain', 56, 56, c => {
+    case 'fountain': return makeTex(s, 'dc_fountain' + suffix, 56, 56, c => {
       c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.arc(30, 30, 25, 0, 7); c.fill();
       c.fillStyle = '#c9d1d6'; c.beginPath(); c.arc(28, 28, 25, 0, 7); c.fill(); c.fillStyle = '#8fa3b0'; c.beginPath(); c.arc(28, 28, 21, 0, 7); c.fill();
       c.fillStyle = '#6fc3dc'; c.beginPath(); c.arc(28, 28, 18, 0, 7); c.fill(); c.fillStyle = '#9fe0f0'; c.beginPath(); c.arc(28, 28, 10, 0, 7); c.fill();
       c.fillStyle = '#c9d1d6'; c.beginPath(); c.arc(28, 28, 5, 0, 7); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(28, 28, 2.5, 0, 7); c.fill();
     });
-    case 'statue': return makeTex(s, 'dc_statue', 34, 34, c => {
+    case 'statue': return makeTex(s, 'dc_statue' + suffix, 34, 34, c => {
       c.fillStyle = 'rgba(0,0,0,.2)'; rr(c, 4, 4, 26, 26, 4); c.fill();
       c.fillStyle = '#c9c3b4'; rr(c, 2, 2, 26, 26, 4); c.fill(); c.fillStyle = '#a49e8f'; rr(c, 6, 6, 18, 18, 3); c.fill();
       c.fillStyle = '#6b7a84'; c.beginPath(); c.arc(15, 15, 6, 0, 7); c.fill(); c.fillStyle = '#7e8e98'; c.beginPath(); c.arc(15, 12, 3.5, 0, 7); c.fill();
     });
-    default: return makeTex(s, 'dc_aquarium', 64, 32, c => {
+    default: return makeTex(s, 'dc_aquarium' + suffix, 64, 32, c => {
       c.fillStyle = 'rgba(0,0,0,.2)'; rr(c, 4, 4, 54, 24, 5); c.fill();
       c.fillStyle = '#3b4a54'; rr(c, 2, 2, 54, 24, 5); c.fill(); c.fillStyle = '#4aa8c8'; rr(c, 5, 5, 48, 18, 3); c.fill(); c.fillStyle = '#7fd1e8'; rr(c, 5, 5, 48, 7, 3); c.fill();
       for (const [x, y, col] of [[14, 14, '#f2a541'], [28, 17, '#e0563c'], [40, 12, '#f5d76e'], [46, 18, '#f2a541']] as const) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, 4, 2.2, 0, 0, 7); c.fill(); }
