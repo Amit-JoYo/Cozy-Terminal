@@ -232,7 +232,7 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
     g.fillStyle = '#c8472f'; g.fillRect(8, ry - 18, 26, 4); g.fillStyle = '#e9e9e2'; for (let x = 238; x < 372; x += 14) g.fillRect(x, ry - 16, 6, 32);
   }
   // signs and decor
-  sign(g, 735, 336, t('CHECK-IN')); sign(g, 965, 336, t('SECURITY')); sign(g, 1110 + (term.x1 - 1110) / 2, PC - 230, t('SHOPS & DINING')); for (const [k, pr] of l.piers.entries()) { const n = l.stands.filter(s => !s.transfer && s.py === pr.y).length; sign(g, term.x1 + 50, pr.y - 125, k ? t('GATES C1-C{n}  >>', { n }) : t('GATES B1-B{n}  >>', { n })); }
+  sign(g, 735, 336, t('CHECK-IN')); sign(g, 965, 336, t('SECURITY')); sign(g, 1110 + (term.x1 - 1110) / 2, PC - 230, t('SHOPS & DINING')); for (const [k, pr] of l.piers.entries()) { const n = l.stands.filter(s => !s.transfer && s.py === pr.y).length; sign(g, term.x1 + 50, pr.y - 125, k === 2 ? t('GATES D1-D{n}  >>', { n }) : k ? t('GATES C1-C{n}  >>', { n }) : t('GATES B1-B{n}  >>', { n })); }
   g.fillStyle = '#1F7A8C'; rr(g, 386, PC - 50, 18, 100, 4); g.fill();
   g.save(); g.translate(395, PC); g.rotate(-Math.PI / 2); txt(g, t('DEPARTURES'), 0, 4, '#fff', 11, 'center', 800); g.restore();
   const hx = term.x1 + 120;

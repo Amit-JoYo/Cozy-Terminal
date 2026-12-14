@@ -22,7 +22,7 @@ export interface AirportDef {
   slots: Slots; incomeMul: number; costMul: number; demand: number; groupMul: number; noArr?: Chan[];
   paxPerLevel: number; events: EventRates; palette: Palette; shopBoost?: number;
   /** Floor plan: one straight pier, or two parallel piers (B and C). */
-  plan?: 'linear' | 'twin';
+  plan?: 'linear' | 'twin' | 'comb';
   /** Check-in and security as one block, or split into two islands around a shared queue. */
   halls?: 'single' | 'split';
 }
@@ -55,7 +55,7 @@ export const AIRPORTS: AirportDef[] = [
   { id: 'dragon', idx: 6, region: 'East Asia, the coast', geo: { x: 836, y: 164 }, biome: 'temperate', name: 'Dragon Bay Megaport', tagline: 'Neon, noodles and the busiest skies you have ever managed.',
     challenge: 'Relentless rush hours and big tour groups. Queues explode if you blink.', unlockCost: 4500000, requires: { airport: 'sunport', level: 5 },
     slots: { desks: 8, kiosks: 4, lanes: 7, gates: 9, shopsPerRow: 5, bags: 4, claims: 2, intl: 3 }, incomeMul: 120, costMul: 120, demand: 2.8, groupMul: 1.8, paxPerLevel: 220,
-    events: { storm: 1, rush: 2.5, strike: 1.5 }, plan: 'twin', halls: 'split', palette: { grass: '#cfe3b4', grass2: '#bdd69f', paving: '#a5adb3', plaza: '#f3e8d8', floor: '#ece9ee' } },
+    events: { storm: 1, rush: 2.5, strike: 1.5 }, plan: 'comb', halls: 'split', palette: { grass: '#cfe3b4', grass2: '#bdd69f', paving: '#a5adb3', plaza: '#f3e8d8', floor: '#ece9ee' } },
   { id: 'outback', idx: 7, region: 'Australia, the red centre', geo: { x: 872, y: 319 }, biome: 'outback', name: 'Outback Junction', tagline: 'Red dust, endless sky and enormous groups heading home.',
     challenge: 'Flights are rare but crowded: huge tour groups and long waits at the gate.', unlockCost: 10000000, requires: { airport: 'lagoon', level: 8 },
     slots: { desks: 5, kiosks: 3, lanes: 3, gates: 9, shopsPerRow: 4, bags: 3, claims: 2, intl: 1 }, incomeMul: 200, costMul: 200, demand: 1.6, groupMul: 2.2, noArr: ['train'], paxPerLevel: 200,

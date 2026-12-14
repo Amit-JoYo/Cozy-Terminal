@@ -1,3 +1,4 @@
+import { pierCount } from './plans';
 import type { AirportDef } from './config';
 
 export type DecorId = 'plants' | 'fountain' | 'statue' | 'aquarium';
@@ -28,4 +29,4 @@ export function decorSpots(shopsPerRow: number, pierY: number[]): DecorSpot[] {
   return out;
 }
 /** How many pieces of one type an airport has room for. */
-export const decorRoom = (def: AirportDef, id: string) => decorSpots(def.slots.shopsPerRow, def.plan === 'twin' ? [0, 1] : [0]).filter(s => s.id === id).length;
+export const decorRoom = (def: AirportDef, id: string) => decorSpots(def.slots.shopsPerRow, Array.from({ length: pierCount(def) }, (_, i) => i)).filter(s => s.id === id).length;

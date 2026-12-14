@@ -9,6 +9,7 @@ import { GameStore } from '../src/state/store';
 import { ACHIEVEMENTS as ACH } from '../src/state/achievements';
 import { arrivalRows, departureRows } from '../src/sim/boards';
 import { DECOR, decorRoom } from '../src/sim/decor';
+import { pierCount } from '../src/sim/plans';
 import { mulberry32 } from '../src/sim/util';
 
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } } as unknown as Storage; };
@@ -80,14 +81,17 @@ describe('floor plans', () => {
       for (; t < 3000; t += .05) { w.step(.05); expect(t - last, `seed ${seed} stalled at ${Math.round(t)}s`).toBeLessThan(400); }
       expect(departed, `seed ${seed}`).toBeGreaterThan(200);
     }
-  }, 120000);  it('twin-pier airports name their gates B and C and share the lane between the piers', () => {
-    const twin = AIRPORTS.filter(a => a.plan === 'twin'); expect(twin.length).toBeGreaterThan(0);
-    for (const a of twin) {
-      const l = mk(a.idx, {}).lay; expect(new Set(l.piers.map(p => p.y)).size).toBe(2);
-      const names = l.stands.filter(s => !s.transfer).map(s => s.name[0]); expect(names).toContain('B'); expect(names).toContain('C');
+  }, 120000);
+
+  it('airports with several piers name their gates B, C and D and share the lanes between the piers', () => {
+    const multi = AIRPORTS.filter(a => pierCount(a) > 1); expect(multi.length).toBeGreaterThan(1);
+    for (const a of multi) {
+      const l = mk(a.idx, {}).lay, n = pierCount(a); expect(new Set(l.piers.map(p => p.y)).size, a.id).toBe(n);
+      const names = new Set(l.stands.filter(s => !s.transfer && !s.intl).map(s => s.name[0])); for (const letter of 'BCD'.slice(0, n)) expect(names.has(letter), `${a.id} has ${letter}`).toBe(true);
       for (const s of l.stands) expect(Number.isFinite(s.py + s.lane + s.outer), s.name).toBe(true);
       expect(l.stands.some(s => s.outer === s.lane)).toBe(true); expect(l.H).toBeGreaterThan(2000);
     }
+    expect(Math.max(...AIRPORTS.map(a => pierCount(a)))).toBe(3);
   });
 });
 
