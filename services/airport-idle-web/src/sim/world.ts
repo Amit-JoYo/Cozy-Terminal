@@ -1,6 +1,6 @@
 import { AirportDef, DAY_LEN, SHOPS, Station } from './config';
 import { buildLayout, Layout, Pt, Rect } from './layout';
-import { derive, lv, Stats, termLevel, BAG_CHANCE, SHOP_CHANCE } from './stats';
+import { derive, lv, Stats, termLevel, BAG_CHANCE, CLAIM_SPOTS, SHOP_CHANCE } from './stats';
 import { clamp, dist, intIn, Rng, rndIn } from './util';
 import type { ActiveEvent, AirportSave, EventKind, Train, DayReport, Floater, Gate, Party, Pax, Plane, Pool, PoolKind, SfxName, Srv, Vehicle } from './types';
 import { gqSlot, hallSlot, stepPlanes } from './planes';
@@ -94,7 +94,11 @@ export class World {
       this.claim = this.mkPool('claim', 'gate', { pat: false, slot: (i, p) => ({ x: 1096 - (i % 3) * 14 + (p ? p.j * .3 : 0), y: y - 44 + Math.floor(Math.min(i, 23) / 3) * 16 }),
         svc: () => this.st.claimT, inst: () => this.st.inst.claim, next: (p, s) => this.afterClaim(p, s) });
     }
-    while (this.claim && this.claim.srv.length < st.nClaims) { const c = lay.claims[this.claim.srv.length]; this.claim.srv.push(mkSrv(c.x, c.y, { x: c.x + 26, y: c.y })); }
+    // everyone waits at the belt at the same time, on both sides of it: only the bag has to arrive
+    while (this.claim && this.claim.srv.length < st.nClaims * CLAIM_SPOTS) {
+      const i = this.claim.srv.length, c = lay.claims[Math.floor(i / CLAIM_SPOTS)], j = i % CLAIM_SPOTS, x = c.x + (j < CLAIM_SPOTS / 2 ? 26 : -26), y = c.y + (j % (CLAIM_SPOTS / 2) - 1.5) * 24;
+      this.claim.srv.push(mkSrv(x, y, { x, y }));
+    }
     while (this.bag && this.bag.srv.length < st.nBags) { const d = lay.bags[this.bag.srv.length]; this.bag.srv.push(mkSrv(d.x, d.y, { x: d.x - 17, y: d.y })); }
     while (this.sec.srv.length < st.nLanes) { const ln = lay.lanes[this.sec.srv.length]; this.sec.srv.push(mkSrv(ln.x, ln.y, { x: ln.x - 8, y: ln.y + 12 })); }
     if (st.priority && !this.pri) {

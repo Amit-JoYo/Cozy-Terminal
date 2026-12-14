@@ -25,6 +25,7 @@ export interface Stats {
 }
 export const SHOP_CHANCE = .45;
 export const TERMINATE_CHANCE = .4; // share of connecting-flight passengers who end their trip here when a baggage claim is open
+export const CLAIM_SPOTS = 8; // passengers who can collect from one belt at the same time
 export const BAG_CHANCE = .55; // share of passengers who check a bag when a bag drop is open
 export const SPEED_STEP = .96, INSTANT_STEP = .01, RATE_STEP = .93, SIZE_STEP = .06; // per upgrade level
 export const PRIORITY_CHANCE = .15;
@@ -40,7 +41,7 @@ export function derive(up: Up, def: AirportDef, perks: Up = {}): Stats {
     arr[c] = { on: own, every: ch.every * Math.pow(RATE_STEP, L(k + 'Rate')) / boost, size: (1 + SIZE_STEP * L(k + 'Size')) * grp, min: ch.min, max: ch.max };
   }
   return {
-    checkT: 3.2 * sp('speedc'), kioskT: 3.2 * sp('speedc') * .55, bagT: 3.6 * sp('bagSpeed'), claimT: 6 * sp('claimSpeed'),
+    checkT: 3.2 * sp('speedc'), kioskT: 3.2 * sp('speedc') * .55, bagT: 3.6 * sp('bagSpeed'), claimT: 3.5 * sp('claimSpeed'),
     scanT: 2.8 * sp('scan'), priT: 2.8 * sp('scan') * .6,
     agentT: 1.0 * sp('board'), gateWait: 2 * Math.pow(.85, L('sched')),
     patience: 75 * (1 + .1 * L('seats')) * (L('marshal') ? 1.25 : 1) * (1 + .2 * P('calm')),

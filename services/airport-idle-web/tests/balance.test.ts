@@ -199,7 +199,8 @@ describe('baggage claim', () => {
   it('about 40% of connecting passengers end their trip at the belt, pay, and leave', () => {
     const w = mk(0, { ...claimUp, claim: 1 }); let toClaim = 0, toSec = 0, claims = 0;
     const jc = w.joinClaim, js = w.joinSec; w.joinClaim = p => { toClaim++; jc(p); }; w.joinSec = p => { if (p.transfer) toSec++; js(p); };
-    w.hooks = { ...w.hooks, track(m: string) { if (m === 'claims') claims++; } }; run(w, 1500);
+    let most = 0; w.hooks = { ...w.hooks, track(m: string) { if (m === 'claims') claims++; } }; run(w, 1500, () => { most = Math.max(most, w.claim?.srv.filter(s => s.cur).length ?? 0); });
+    expect(most, 'passengers collecting at the same belt').toBeGreaterThanOrEqual(3);
     expect(toClaim + toSec).toBeGreaterThan(30); expect(toClaim / (toClaim + toSec)).toBeGreaterThan(.2); expect(toClaim / (toClaim + toSec)).toBeLessThan(.6);
     expect(claims).toBeGreaterThan(toClaim * .6); expect(w.ap.byStation.gate).toBeGreaterThan(0);
   });

@@ -4,7 +4,7 @@ import type { Gate, Pax, Vehicle } from '../sim/types';
 import type { Station } from '../sim/config';
 import { clamp, fmtShort } from '../sim/util';
 import { P, bridgeEnd, rotPt } from '../sim/planes';
-import { PLANE_SCALE } from '../sim/stats';
+import { CLAIM_SPOTS, PLANE_SCALE } from '../sim/stats';
 import { SS, trainTex, bridgeCabTex, bagTex, claimTex, deskTex, gseTex, kioskTex, laneTex, ensurePeopleAtlas, glowTex, PEOPLE_TEX, personFrame, shopTex, vehicleTex } from './sprites';
 import { getLang, isRtl, t } from '../i18n';
 
@@ -113,7 +113,7 @@ export class Renderer {
       w.chk.srv.forEach((s, i) => glow('lc' + i, s.x + 4, s.y, 96, 0xbfe8ff, .55));
       w.sec.srv.forEach((s, i) => glow('ls' + i, s.x + 50, s.y, 150, 0xbfe8ff, .5));
       w.bag?.srv.forEach((s, i) => glow('lb' + i, s.x + 4, s.y, 96, 0xffd9a0, .55));
-      w.claim?.srv.forEach((s, i) => glow('lm' + i, s.x - 8, s.y, 110, 0xffd9a0, .6));
+      l.claims.slice(0, w.st.nClaims).forEach((c, i) => glow('lm' + i, c.x, c.y, 110, 0xffd9a0, .6));
       w.shops.forEach(sp => { const sl = l.shops.find(z => z.def === sp.def)!; glow('lp' + sp.def!.id, sl.x, sl.by + (sl.top ? 36 : 32), 150, warm, .85); });
       w.gates.forEach(g => { const r = rotPt(l, g); glow('lg' + g.name, r.x, r.y, 120, 0xfff0c0, .7); });
       w.vehicles.forEach((v, i) => { for (const sx of [-1, 1]) glow('lv' + i + sx, v.x + sx * v.w * .32, v.y + v.h / 2 + 14, 54, 0xfff2c0, .9); });
@@ -180,10 +180,10 @@ export class Renderer {
       if (s.cur) { this.ring(g, d.x + 14, y, 10, 1 - s.t / s.dur); this.fillRR(g, d.x - 4, y - 22 - ((tm * 25) % 20), 9, 7, 2, '#8b5a3c'); }
     });
     l.claims.forEach((c, i) => {
-      const s = w.claim?.srv[i], built = w.claim?.srv.length ?? 0;
-      if (!s) { if (i === built && w.arrival && w.level >= 6) this.ghost('gm' + i, c.x - 20, c.y - 54, 40, 108, t('+ Baggage Claim'), this.price('claim'), 'claim', k); return; }
+      const built = w.st.nClaims;
+      if (i >= built) { if (i === built && w.arrival && w.level >= 6) this.ghost('gm' + i, c.x - 20, c.y - 54, 40, 108, t('+ Baggage Claim'), this.price('claim'), 'claim', k); return; }
       this.sp.put('m' + i, claimTex(this.scene), c.x, c.y, { depth: 1.2 });
-      if (s.cur) this.ring(g, c.x + 26, c.y, 10, 1 - s.t / s.dur);
+      for (const s of w.claim?.srv.slice(i * CLAIM_SPOTS, (i + 1) * CLAIM_SPOTS) ?? []) if (s.cur) this.ring(g, s.x, s.y, 7, 1 - s.t / s.dur);
     });
     const lane = (key: string, x: number, y: number, s: { cur: unknown; t: number; dur: number; down: number }, gold: boolean) => {
       this.sp.put(key, laneTex(this.scene, gold), x - 4, y - 22, { origin: 0, depth: 1.2 });
