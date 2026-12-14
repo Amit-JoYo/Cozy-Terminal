@@ -23,6 +23,8 @@ export async function loadArtPack(): Promise<number> {
 
 /** Where a piece of art goes inside the generated sprite's canvas (logical units), so art of any resolution lines up with the game. */
 export interface ArtSpec { names: string[]; fit: [number, number, number, number]; flipY?: boolean }
+/** The six generic storefronts (shop1..shop6) are shared out between the ten shops by what they sell; a shop-specific shop_<id> file still wins. */
+const SHOP_ART: Record<string, number> = { news: 1, books: 2, coffee: 3, food: 3, toys: 4, tech: 4, duty: 5, lounge: 5, pharma: 6, spa: 6 };
 const VEH: Record<string, [number, number]> = { car: [24, 44], taxi: [24, 44], van: [28, 60], bus: [32, 96] };
 
 /** Maps an internal texture key to the art file that may replace it. All vehicles, people and planes are drawn FACING UP in art files. */
@@ -47,7 +49,7 @@ export function artSpec(key: string): ArtSpec | null {
     case 'g_train': return { names: ['train'], fit: [6, 6, 420, 38] };
   }
   const shop = /^st_shop_(.+)$/.exec(key);
-  if (shop) { const d = SHOPS.find(s => s.id === shop[1]); return { names: ['shop_' + shop[1], 'shop'], fit: [3, 3, 80, 64], flipY: d ? !d.top : false }; }
+  if (shop) { const d = SHOPS.find(s => s.id === shop[1]); return { names: ['shop_' + shop[1], 'shop' + (SHOP_ART[shop[1]] ?? 1), 'shop'], fit: [3, 3, 80, 64], flipY: d ? !d.top : false }; }
   const veh = /^v_(car|taxi|van|bus)_/.exec(key);
   if (veh) { const [w, h] = VEH[veh[1]]; return { names: ['vehicle_' + veh[1]], fit: [4, 4, w, h], flipY: true }; }
   return null;

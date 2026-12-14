@@ -15,7 +15,8 @@ export function makeTex(scene: Phaser.Scene, key: string, w: number, h: number, 
     const spec = artSpec(key), img = spec ? getArt(...spec.names) : null;
     if (spec && img) {                                   // hand-made art from public/art replaces the generated drawing
       const [x, y, fw, fh] = spec.fit; c.imageSmoothingQuality = 'high';
-      if (spec.flipY) { c.translate(x + fw / 2, y + fh / 2); c.scale(1, -1); c.drawImage(img, -fw / 2, -fh / 2, fw, fh); } else c.drawImage(img, x, y, fw, fh);
+      const k = Math.min(fw / img.width, fh / img.height), dw = img.width * k, dh = img.height * k;   // keep the art's own proportions inside the box
+      if (spec.flipY) { c.translate(x + fw / 2, y + fh / 2); c.scale(1, -1); c.drawImage(img, -dw / 2, -dh / 2, dw, dh); } else c.drawImage(img, x + (fw - dw) / 2, y + (fh - dh) / 2, dw, dh);
     } else draw(c);
     scene.textures.addCanvas(key, cv);
   }

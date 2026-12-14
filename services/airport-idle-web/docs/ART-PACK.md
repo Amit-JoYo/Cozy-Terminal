@@ -8,6 +8,26 @@ People and backgrounds stay generated.
 2. Name it exactly as in the table and put it in `services/airport-idle-web/public/art/`.
 3. Reload the page. No code changes and no manifest editing (it is built from the folder).
 
+## Removing the background
+
+Image generators usually give a white background, not transparency. `scripts/cutout-art.mjs` fixes a whole folder at once:
+
+```
+npm i --no-save sharp
+node scripts/cutout-art.mjs assets public/art
+```
+
+It removes the white from the edges inward (white inside the object stays), trims the image, shrinks it to about 4 to 5 times the size the game draws it, and writes `<name>.png`. The names `plane_narrow-body jet`, `plane_regional turboprop`, `plane_wide-body jet`, `plant` and `coffe_table` are renamed to `plane_narrow`, `plane_regional`, `plane_wide`, `decor_plants` and `coffee_table`. `bridge_cab` keeps only the cab.
+
+Art is scaled to fit its box without stretching, so a slightly different proportion is fine.
+
+## Extra files the game also uses
+
+- `shop1.png` to `shop6.png`: six generic storefronts, shared between the ten shops (news = 1, books = 2, coffee and food = 3, toys and tech = 4, duty free and lounge = 5, pharmacy and spa = 6). A `shop_<id>.png` (for example `shop_coffee.png`) wins over these.
+- `coffee_table.png`: the café tables in the plaza (about 52 px wide, chairs left and right).
+- `decor_plants.png`, `decor_fountain.png`, `decor_statue.png`, `decor_aquarium.png`: the Decor tab pieces.
+- `bench.png` is not used yet.
+
 ## Rules
 
 - **Top-down view** (straight from above), soft light from the top-left, no cast shadow baked in.

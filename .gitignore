@@ -7,3 +7,6 @@ dist
 
 # throwaway dev scripts
 *.tmp.mjs
+
+# source images for the art pack (large); the game uses public/art
+services/airport-idle-web/assets/

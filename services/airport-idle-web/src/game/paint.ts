@@ -219,7 +219,9 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
     sign(g, r.x0 + 15, r.y0 - 22, t('BAG DROP'));
   }
   snakeTape(g, l.chkHead, 8, 16, 8); snakeTape(g, l.secHead, 8, 15, 14); snakeTape(g, l.bagHead, 8, 16, 5);
+  const tableArt = getArt('coffee_table');
   for (const ty of l.tables) for (let x = 1160; x < term.x1 - 10; x += 58) {
+    if (tableArt) { g.imageSmoothingQuality = 'high'; g.drawImage(tableArt, x - 26, ty - 15, 52, 52 * tableArt.height / tableArt.width); continue; }
     g.fillStyle = '#d8c9a8'; g.beginPath(); g.arc(x, ty, 11, 0, 7); g.fill();
     g.fillStyle = '#b9a47c'; for (const a of [0, 1.57, 3.14, 4.71]) { g.beginPath(); g.arc(x + Math.cos(a) * 16, ty + Math.sin(a) * 16, 4, 0, 7); g.fill(); }
   }
