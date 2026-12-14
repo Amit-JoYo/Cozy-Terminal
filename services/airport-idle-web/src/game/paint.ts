@@ -168,12 +168,17 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
     for (let y = term.y0; y <= term.y1; y += 40) { g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); }
   };
   zn(420, zone.chk, pal.floor, '#d4dcdf'); zn(zone.chk, zone.sec, '#e6e3d8', '#d6d2c4'); zn(zone.sec, term.x1, pal.plaza, '#e5d9bb');
-  g.fillStyle = '#8f8572'; g.fillRect(zone.chk - 3, term.y0, 6, 120); g.fillRect(zone.chk - 3, term.y1 - 120, 6, 120);
+  g.fillStyle = '#8f8572'; g.fillRect(zone.chk - 3, term.y0, 6, 120); g.fillRect(zone.chk - 3, term.y1 - 120, 6, 50);
   g.fillStyle = 'rgba(150,204,220,.85)';
-  const gaps = [l.priLane.y, ...l.lanes.map(p => p.y)].sort((a, b) => a - b);
+  const gaps = [l.priLane.y, ...l.lanes.map(p => p.y), l.claimY - 20, l.claimY + 20].sort((a, b) => a - b);
   for (let i = 0; i <= gaps.length; i++) { const y0 = i ? gaps[i - 1] + 28 : term.y0, y1 = i < gaps.length ? gaps[i] - 4 : term.y1; g.fillRect(zone.sec - 3, y0, 6, y1 - y0); }
   g.fillStyle = 'rgba(150,204,220,.9)'; g.fillRect(414, term.y0, 8, term.y1 - term.y0);
   for (const dy of l.doors) { g.fillStyle = '#f2f2ec'; g.fillRect(412, dy - 26, 12, 52); g.fillStyle = '#F2A541'; g.fillRect(412, dy - 28, 12, 3); g.fillRect(412, dy + 25, 12, 3); }
+  g.fillStyle = '#f2f2ec'; g.fillRect(412, l.exitY - 26, 12, 52); g.fillStyle = '#2E8B57'; g.fillRect(412, l.exitY - 28, 12, 3); g.fillRect(412, l.exitY + 25, 12, 3);   // arrivals door
+  g.fillStyle = '#c9d1d6'; g.fillRect(940, l.claimY - 56, 168, 112);   // the claim hall floor
+  if (l.claims.length) sign(g, 995, l.claimY - 72, t('BAGGAGE CLAIM'));
+  g.fillStyle = '#2E8B57'; rr(g, 386, l.exitY - 40, 18, 80, 4); g.fill();
+  g.save(); g.translate(395, l.exitY); g.rotate(-Math.PI / 2); txt(g, t('ARRIVALS'), 0, 4, '#fff', 11, 'center', 800); g.restore();
   for (const r of l.chkIsles) {
     g.fillStyle = '#9aa5ab'; rr(g, r.x0 + 18, r.y0, 12, r.y1 - r.y0, 4); g.fill(); g.fillStyle = '#c9d1d6'; rr(g, r.x0, r.y0, 16, r.y1 - r.y0, 4); g.fill();
   }

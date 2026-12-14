@@ -12,7 +12,7 @@ export interface Pax {
   cs?: 'aisle' | 'stow' | 'seatin' | 'seated'; cx?: number; cy?: number; ts?: number;
 }
 export interface Srv { x: number; y: number; spot: Pt; cur: Pax | null; inb: Pax | null; t: number; dur: number; down: number }
-export type PoolKind = 'chk' | 'kiosk' | 'bag' | 'sec' | 'pri' | 'shop';
+export type PoolKind = 'chk' | 'kiosk' | 'bag' | 'claim' | 'sec' | 'pri' | 'shop';
 export interface Pool {
   kind: PoolKind; q: Pax[]; srv: Srv[]; pat: boolean; def?: ShopDef; station: Station;
   slot: (i: number, p?: Pax) => Pt; svc: (s?: Srv) => number; next: (p: Pax, s: Srv) => void; inst?: () => number;

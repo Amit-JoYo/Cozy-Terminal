@@ -119,6 +119,15 @@ export const bagTex = (s: Phaser.Scene) => makeTex(s, 'st_bag', 30, 40, c => {
   c.fillStyle = '#26323b'; rr(c, 11, 7, 6, 9, 2); c.fill(); c.fillStyle = '#7fd1e0'; c.fillRect(12, 9, 4, 5);   // screen
   c.fillStyle = '#e9edef'; rr(c, 11, 21, 6, 8, 1.5); c.fill();                    // tag printer
 });
+export const claimTex = (s: Phaser.Scene) => makeTex(s, 'st_claim', 34, 104, c => {
+  c.translate(2, 2);
+  c.fillStyle = 'rgba(0,0,0,.18)'; rr(c, 2, 2, 28, 98, 14); c.fill();
+  c.fillStyle = '#7b838b'; rr(c, 0, 0, 28, 98, 14); c.fill();                         // the carousel frame
+  c.fillStyle = '#3b4249'; rr(c, 4, 4, 20, 90, 10); c.fill();                          // the belt
+  c.fillStyle = '#586068'; rr(c, 9, 12, 10, 74, 5); c.fill();                          // the island in the middle
+  const bags: [number, number, string][] = [[6, 14, '#8b5a3c'], [18, 30, '#4d6fa8'], [6, 56, '#c8472f'], [18, 74, '#2e8b57']];
+  for (const [x, y, col] of bags) { c.fillStyle = col; rr(c, x, y, 5, 9, 1.5); c.fill(); }
+});
 export const kioskTex = (s: Phaser.Scene, on: boolean) => makeTex(s, 'st_kiosk' + on, 26, 34, c => {
   c.translate(3, 3);
   c.fillStyle = 'rgba(0,0,0,.2)'; rr(c, 3, 3, 18, 26, 4); c.fill();

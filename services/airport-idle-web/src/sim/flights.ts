@@ -1,6 +1,6 @@
 import { clamp, dist, intIn } from './util';
 import { doorPt, follow, gqSlot, inboundPath, newPlane, outboundPath, P, pushbackPath, rotPt, seatX, seatY, standC } from './planes';
-import { PLANE_SCALE, seatMul, lv } from './stats';
+import { PLANE_SCALE, TERMINATE_CHANCE, seatMul, lv } from './stats';
 import type { Gate, Pax } from './types';
 import type { World } from './world';
 import { t } from '../i18n';
@@ -103,7 +103,9 @@ export function runArrival(w: World, dt: number) {
     a.emit -= dt;
     if (a.n > 0 && a.emit <= 0) {
       const d = doorPt(lay, a), p = w.newPax(d.x, d.y, a.party!, true);
-      w.walk(p, [rotPt(lay, a), P(lay, a, 60, -50), P(lay, a, 60, -8), ...w.transferRoute(a)], w.joinSec);
+      const off = [rotPt(lay, a), P(lay, a, 60, -50), P(lay, a, 60, -8)];
+      if (w.claim && w.rng() < TERMINATE_CHANCE) { p.noPat = true; w.walk(p, [...off, ...w.claimRoute(a)], w.joinClaim); }   // this trip ends here: collect the bag and go home
+      else w.walk(p, [...off, ...w.transferRoute(a)], w.joinSec);
       w.pax.push(p); a.n--; a.emit = .45;
     }
     if (a.n === 0 && a.emit < -1.2) a.state = 'closing';

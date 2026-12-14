@@ -10,7 +10,7 @@ export const CHANNELS: Record<Chan, { name: string; every: number; min: number; 
 export const CHAN_IDS = Object.keys(CHANNELS) as Chan[];
 export const STATION_NAME: Record<Station, string> = { check: 'Check-in', sec: 'Security', shop: 'Shops', gate: 'Gates' };
 
-export interface Slots { desks: number; kiosks: number; lanes: number; gates: number; shopsPerRow: number; bags: number }
+export interface Slots { desks: number; kiosks: number; lanes: number; gates: number; shopsPerRow: number; bags: number; claims: number }
 export interface Palette { grass: string; grass2: string; paving: string; plaza: string; floor: string }
 export interface EventRates { storm: number; rush: number; strike: number } // average events per in-game day
 export type Biome = 'temperate' | 'snow' | 'sand' | 'tropic' | 'outback';
@@ -29,35 +29,35 @@ export interface AirportDef {
 export const AIRPORTS: AirportDef[] = [
   { id: 'pinewood', idx: 0, region: 'North America, Pacific coast', geo: { x: 161, y: 122 }, biome: 'temperate', name: 'Pinewood Regional', tagline: 'A sleepy regional field. Perfect for learning the ropes.',
     challenge: 'No special challenge. Build steadily.', unlockCost: 0, requires: null,
-    slots: { desks: 5, kiosks: 3, lanes: 5, gates: 5, shopsPerRow: 3, bags: 2 }, incomeMul: 1, costMul: 1, demand: 1, groupMul: 1, paxPerLevel: 80,
+    slots: { desks: 5, kiosks: 3, lanes: 5, gates: 5, shopsPerRow: 3, bags: 2, claims: 1 }, incomeMul: 1, costMul: 1, demand: 1, groupMul: 1, paxPerLevel: 80,
     events: { storm: 0, rush: 0.4, strike: 0 }, palette: { grass: '#c9dcae', grass2: '#bcd29a', paving: '#a9b0b5', plaza: '#f4ead4', floor: '#e9eef0' } },
   { id: 'harbor', idx: 1, region: 'North America, Atlantic coast', geo: { x: 294, y: 139 }, biome: 'temperate', name: 'Harbor City International', tagline: 'A busy coastal gateway with sea views.',
     challenge: 'Sea storms close the runway for a short while: keep passengers calm.', unlockCost: 6500, requires: { airport: 'pinewood', level: 5 },
-    slots: { desks: 6, kiosks: 4, lanes: 4, gates: 8, shopsPerRow: 4, bags: 3 }, incomeMul: 4, costMul: 4, demand: 1.5, groupMul: 1.2, paxPerLevel: 110,
+    slots: { desks: 6, kiosks: 4, lanes: 4, gates: 8, shopsPerRow: 4, bags: 3, claims: 2 }, incomeMul: 4, costMul: 4, demand: 1.5, groupMul: 1.2, paxPerLevel: 110,
     events: { storm: 1.6, rush: 0.8, strike: 0.4 }, plan: 'twin', halls: 'split', palette: { grass: '#d6e3c2', grass2: '#c2d7d0', paving: '#a2adb6', plaza: '#eee4d6', floor: '#e5edf2' } },
   { id: 'summit', idx: 2, region: 'Europe, the Alps', geo: { x: 522, y: 122 }, biome: 'snow', name: 'Summit Alpine', tagline: 'Ski season never ends. Big tour groups, tight schedules.',
     challenge: 'Tour buses arrive with huge groups and staff breaks are common.', unlockCost: 120000, requires: { airport: 'harbor', level: 5 },
-    slots: { desks: 6, kiosks: 3, lanes: 7, gates: 5, shopsPerRow: 5, bags: 3 }, incomeMul: 14, costMul: 14, demand: 1.8, groupMul: 1.7, paxPerLevel: 140,
+    slots: { desks: 6, kiosks: 3, lanes: 7, gates: 5, shopsPerRow: 5, bags: 3, claims: 2 }, incomeMul: 14, costMul: 14, demand: 1.8, groupMul: 1.7, paxPerLevel: 140,
     events: { storm: 0.8, rush: 1.2, strike: 1.5 }, palette: { grass: '#e4ecef', grass2: '#d4e1e6', paving: '#9fa9b3', plaza: '#efe9df', floor: '#e6eef3' } },
   { id: 'sunport', idx: 3, region: 'Middle East, the Gulf', geo: { x: 653, y: 181 }, biome: 'sand', name: 'Sunport Grand Hub', tagline: 'The big one: a sun-soaked mega hub that never sleeps.',
     challenge: 'Constant rush hours with all of the above. Only the best terminals thrive.', unlockCost: 1000000, requires: { airport: 'summit', level: 5 },
-    slots: { desks: 8, kiosks: 4, lanes: 6, gates: 11, shopsPerRow: 5, bags: 4 }, incomeMul: 50, costMul: 50, demand: 2.2, groupMul: 1.5, paxPerLevel: 180,
+    slots: { desks: 8, kiosks: 4, lanes: 6, gates: 11, shopsPerRow: 5, bags: 4, claims: 2 }, incomeMul: 50, costMul: 50, demand: 2.2, groupMul: 1.5, paxPerLevel: 180,
     events: { storm: 1.2, rush: 2, strike: 1.2 }, palette: { grass: '#e6dcb5', grass2: '#dccf9f', paving: '#b2aca3', plaza: '#f6e6c8', floor: '#f2ece0' } },
   { id: 'lagoon', idx: 4, region: 'Caribbean islands', geo: { x: 286, y: 200 }, biome: 'tropic', name: 'Lagoon Island Resort', tagline: 'Palm trees, turquoise water and holiday-makers with full wallets.',
     challenge: 'Tropical storms hit often, but travellers spend much more in the shops.', unlockCost: 28000, requires: { airport: 'pinewood', level: 7 },
-    slots: { desks: 4, kiosks: 4, lanes: 3, gates: 6, shopsPerRow: 5, bags: 2 }, incomeMul: 8, costMul: 8, demand: 1.3, groupMul: 1.4, noArr: ['train'], paxPerLevel: 100, shopBoost: 1.6,
+    slots: { desks: 4, kiosks: 4, lanes: 3, gates: 6, shopsPerRow: 5, bags: 2, claims: 1 }, incomeMul: 8, costMul: 8, demand: 1.3, groupMul: 1.4, noArr: ['train'], paxPerLevel: 100, shopBoost: 1.6,
     events: { storm: 2, rush: 1.5, strike: .3 }, palette: { grass: '#bfe0a6', grass2: '#aad592', paving: '#b5bcc0', plaza: '#fbeed2', floor: '#f3f0e4' } },
   { id: 'frostgate', idx: 5, region: 'Iceland, the far north', geo: { x: 442, y: 72 }, biome: 'snow', name: 'Frostgate Arctic', tagline: 'A tiny airfield at the top of the world where the wind never sleeps.',
     challenge: 'Blizzards close the runway all the time. Build a big buffer before it hits.', unlockCost: 350000, requires: { airport: 'harbor', level: 8 },
-    slots: { desks: 4, kiosks: 2, lanes: 4, gates: 6, shopsPerRow: 3, bags: 2 }, incomeMul: 24, costMul: 24, demand: 1.4, groupMul: 1, noArr: ['bus'], paxPerLevel: 130,
+    slots: { desks: 4, kiosks: 2, lanes: 4, gates: 6, shopsPerRow: 3, bags: 2, claims: 1 }, incomeMul: 24, costMul: 24, demand: 1.4, groupMul: 1, noArr: ['bus'], paxPerLevel: 130,
     events: { storm: 3, rush: .6, strike: .6 }, palette: { grass: '#eef3f5', grass2: '#dfe9ee', paving: '#a3adb6', plaza: '#eceae4', floor: '#e8eff4' } },
   { id: 'dragon', idx: 6, region: 'East Asia, the coast', geo: { x: 836, y: 164 }, biome: 'temperate', name: 'Dragon Bay Megaport', tagline: 'Neon, noodles and the busiest skies you have ever managed.',
     challenge: 'Relentless rush hours and big tour groups. Queues explode if you blink.', unlockCost: 4500000, requires: { airport: 'sunport', level: 5 },
-    slots: { desks: 8, kiosks: 4, lanes: 7, gates: 9, shopsPerRow: 5, bags: 4 }, incomeMul: 120, costMul: 120, demand: 2.8, groupMul: 1.8, paxPerLevel: 220,
+    slots: { desks: 8, kiosks: 4, lanes: 7, gates: 9, shopsPerRow: 5, bags: 4, claims: 2 }, incomeMul: 120, costMul: 120, demand: 2.8, groupMul: 1.8, paxPerLevel: 220,
     events: { storm: 1, rush: 2.5, strike: 1.5 }, palette: { grass: '#cfe3b4', grass2: '#bdd69f', paving: '#a5adb3', plaza: '#f3e8d8', floor: '#ece9ee' } },
   { id: 'outback', idx: 7, region: 'Australia, the red centre', geo: { x: 872, y: 319 }, biome: 'outback', name: 'Outback Junction', tagline: 'Red dust, endless sky and enormous groups heading home.',
     challenge: 'Flights are rare but crowded: huge tour groups and long waits at the gate.', unlockCost: 10000000, requires: { airport: 'lagoon', level: 8 },
-    slots: { desks: 5, kiosks: 3, lanes: 3, gates: 9, shopsPerRow: 4, bags: 3 }, incomeMul: 200, costMul: 200, demand: 1.6, groupMul: 2.2, noArr: ['train'], paxPerLevel: 200,
+    slots: { desks: 5, kiosks: 3, lanes: 3, gates: 9, shopsPerRow: 4, bags: 3, claims: 2 }, incomeMul: 200, costMul: 200, demand: 1.6, groupMul: 2.2, noArr: ['train'], paxPerLevel: 200,
     events: { storm: .4, rush: 1.5, strike: 1 }, palette: { grass: '#e3c59b', grass2: '#d6b184', paving: '#bdb2a6', plaza: '#f5e3c5', floor: '#f1e7d7' } },
 ];
 export const airportById = (id: string) => AIRPORTS.find(a => a.id === id) ?? AIRPORTS[0];
@@ -133,6 +133,10 @@ export const UPGRADES: UpgradeDef[] = [
   FREQ('trainRate', 'train', 'More Trains', 3000, { req: 'train' }), SIZE('trainSize', 'train', 'Longer Trains', 3500, { req: 'train' }),
   U('Arrivals', 'transfer', 'Transfer Hub', 'Connecting flights bring 5-9 passengers who shop more', 20000, 1, 1, 'link', { st: 'gate', inc: 0, unlock: 6, chan: 'xfer' }),
   FREQ('xferRate', 'xfer', 'More Connections', 7000, { req: 'transfer', st: 'gate' }), SIZE('xferSize', 'xfer', 'Bigger Connections', 8000, { req: 'transfer', st: 'gate' }),
+  U('Arrivals', 'claim', 'Baggage Claim', '+1 baggage belt; about 40% of connecting passengers end their trip here and pay at the belt', 12000, 1.8, 0, 'bag', { st: 'gate', unlock: 6, req: 'transfer' }),
+  SPEED('Arrivals', 'claimSpeed', 'Faster Baggage Belt', 600, 'gate', { req: 'claim' }),
+  QUICK('Arrivals', 'claimQuick', 'Express Belt', 1200, 'gate', { req: 'claim' }),
+  U('Arrivals', 'claimFees', 'Claim Fees', 'Charge a little more per collected bag', 700, 1.7, 6, 'coin', { st: 'gate', inc: .15, req: 'claim' }),
   U('Arrivals', 'ads', 'Marketing Campaign', '+10% passenger arrivals from every channel', 500, 1.8, 5, 'star', { st: 'check', unlock: 2 }),
 ];
 export const upgradeById = (id: string) => UPGRADES.find(u => u.id === id)!;
@@ -140,7 +144,7 @@ export const upgradeById = (id: string) => UPGRADES.find(u => u.id === id)!;
 export function maxLevel(u: UpgradeDef, def: AirportDef): number {
   if (u.max > 0) return u.max;
   const s = def.slots;
-  return u.id === 'desk' ? s.desks - 1 : u.id === 'kiosk' ? s.kiosks : u.id === 'bag' ? s.bags : u.id === 'lane' ? s.lanes - 1 : s.gates - 1;
+  return u.id === 'desk' ? s.desks - 1 : u.id === 'kiosk' ? s.kiosks : u.id === 'bag' ? s.bags : u.id === 'claim' ? s.claims : u.id === 'lane' ? s.lanes - 1 : s.gates - 1;
 }
 export const upgradesFor = (def: AirportDef) =>
   UPGRADES.filter(u => (u.kind !== 'shop' || SHOPS.some(s => s.id === u.id && s.slot < def.slots.shopsPerRow)) && !(u.chan && def.noArr?.includes(u.chan)));

@@ -26,7 +26,7 @@ describe('50-level speed and instant tracks', () => {
     expect(derive({ chkQuick: 10 }, AIRPORTS[0]).inst.chk).toBeCloseTo(.1); expect(top.inst.chk).toBe(.5);
   });
   it('instant service finishes some customers at once and speeds up the line', () => {
-    const done = (up: Record<string, number>) => { const w = mk(0, { desk: 1, lane: 1, ...up }); let served = 0; const h = w.hooks; w.hooks = { ...h, served() { served++; } }; run(w, 500); return served; };
+    const done = (up: Record<string, number>) => { const w = mk(0, { desk: 1, lane: 1, gate: 4, taxiRate: 12, taxiSize: 10, ...up }); let served = 0; const h = w.hooks; w.hooks = { ...h, served() { served++; } }; run(w, 500); return served; };
     expect(done({ chkQuick: 40, secQuick: 40, speedc: 15, scan: 15 })).toBeGreaterThan(done({}));
   });
   it('costs stay finite over 50 levels and grow', () => {
@@ -183,5 +183,43 @@ describe('baggage drop', () => {
       const l = mk(a.idx, {}).lay, deskEnd = Math.max(...l.chkIsles.map(r => r.y1)), bag = l.bagIsles[0];
       expect(bag.y0, a.id).toBeGreaterThan(deskEnd + 60); expect(bag.y1 + 20, a.id).toBeLessThanOrEqual(l.term.y1); expect(l.bags.length, a.id).toBe(a.slots.bags);
     }
+  });
+});
+describe('baggage claim', () => {
+  const claimUp = { transfer: 1, xferRate: 15, xferSize: 10, desk: 2, lane: 2, gate: 2 };
+  it('about 40% of connecting passengers end their trip at the belt, pay, and leave', () => {
+    const w = mk(0, { ...claimUp, claim: 1 }); let toClaim = 0, toSec = 0, claims = 0;
+    const jc = w.joinClaim, js = w.joinSec; w.joinClaim = p => { toClaim++; jc(p); }; w.joinSec = p => { if (p.transfer) toSec++; js(p); };
+    w.hooks = { ...w.hooks, track(m: string) { if (m === 'claims') claims++; } }; run(w, 1500);
+    expect(toClaim + toSec).toBeGreaterThan(30); expect(toClaim / (toClaim + toSec)).toBeGreaterThan(.2); expect(toClaim / (toClaim + toSec)).toBeLessThan(.6);
+    expect(claims).toBeGreaterThan(toClaim * .6); expect(w.ap.byStation.gate).toBeGreaterThan(0);
+  });
+  it('without a belt everyone still goes back through security', () => {
+    const w = mk(0, claimUp); let toClaim = 0; const jc = w.joinClaim; w.joinClaim = p => { toClaim++; jc(p); }; run(w, 900);
+    expect(toClaim).toBe(0); expect(w.claim).toBeNull();
+  });
+  it('nobody on the way to or from the belt walks through the lanes, desks or bag counters', () => {
+    for (const idx of [0, 1, 3]) {
+      const a = AIRPORTS[idx], w = mk(idx, { ...claimUp, claim: 1, lane: Math.min(3, a.slots.lanes - 1), kiosk: 1 }), l = w.lay; let inside = 0, seen = 0;
+      run(w, 1500, () => {
+        for (const p of w.pax) {
+          if (!(p.transfer && p.noPat)) continue; seen++;
+          for (const r of [...l.chkIsles, ...l.bagIsles]) if (p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1) inside++;
+          for (const ln of l.lanes.slice(0, w.sec.srv.length)) if (p.x > ln.x - 4 && p.x < ln.x + 104 && p.y > ln.y - 22 && p.y < ln.y + 26) inside++;
+        }
+      });
+      expect(seen, a.id).toBeGreaterThan(100); expect(inside, a.id).toBe(0);
+    }
+  });
+  it('every hall puts the belts below the last lane and above the exit corridor', () => {
+    for (const a of AIRPORTS) {
+      const l = mk(a.idx, {}).lay, lastLane = Math.max(...l.lanes.map(p => p.y), l.priLane.y);
+      expect(l.claims.length, a.id).toBe(a.slots.claims); expect(l.claimY - lastLane, a.id).toBeGreaterThanOrEqual(100); expect(l.claimY + 56, a.id).toBeLessThan(l.exitY - 10); expect(l.exitY, a.id).toBeLessThan(l.term.y1);
+    }
+  });
+  it('claim upgrades wait for the transfer hub and the first belt', () => {
+    const g = new GameStore(mem()); g.save.coins = 1e12; g.save.airports.pinewood.pax = 5000;
+    expect(g.upgradeState('claim').locked).toBe(true); expect(g.buy('claim')).toBe(false); expect(g.buy('transfer')).toBe(true); expect(g.buy('claim')).toBe(true);
+    expect(g.upgradeState('claimSpeed').locked).toBe(false); expect(g.buy('claimSpeed')).toBe(true);
   });
 });

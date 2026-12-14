@@ -21,6 +21,8 @@ export interface Layout {
   kiosks: KioskSpot[];
   /** Baggage drop: counters in an island, its own queue, and the point everyone passes on the way (clear of the desk islands). */
   bags: Pt[]; bagIsles: Rect[]; bagHead: Pt; bagVia: Pt; bagWest: Pt;
+  /** Baggage claim: belts south of the last security lane, the opening that lets arrivals in from the plaza, and the south exit corridor. */
+  claims: Pt[]; claimY: number; exitY: number;
   secHead: Pt; lanes: Pt[]; priLane: Pt; secExit: number;
   shops: ShopSlot[];
   tables: number[];
@@ -52,7 +54,7 @@ const around = (c: number, n: number, gap: number) => Array.from({ length: n }, 
 export function buildLayout(def: AirportDef): Layout {
   const s = def.slots, twin = def.plan === 'twin', split = def.halls === 'split', y0 = 330;
   // a big hall (many desks and bag counters) needs more room south of the desks for the bag drop, so the whole terminal grows
-  const extra = twin ? 0 : Math.max(0, Math.ceil((772 + 58 * (s.desks - 1) + 116 * (s.bags - 1) - 1170) / 2) * 2);
+  const extra = twin ? 0 : Math.max(0, Math.ceil((Math.max(872 + 58 * (s.desks - 1) + 116 * (s.bags - 1), 790 + 84 * (s.lanes - 1)) - 1170) / 2) * 2);
   const y1 = twin ? 1850 : 1170 + extra, H = twin ? 2180 : 1500 + extra, PC = (y0 + y1) / 2;
   const plazaW = s.shopsPerRow * 90 + 20, x1 = 1110 + plazaW;
   const stands = makeStands(s.gates, x1, twin, PC);
@@ -78,13 +80,14 @@ export function buildLayout(def: AirportDef): Layout {
   }
   const chkEnd = Math.max(...chkIsles.map(r => r.y1)), BX = 660, bagVia = { x: Math.max(...chkIsles.map(r => r.x1)) + 14, y: chkEnd + 36 };
   const bagYs = Array.from({ length: s.bags }, (_, k) => chkEnd + 105 + k * 58);   // the bag drop sits south of every desk island
+  const claimY = Math.max(...lanes.map(p => p.y), priLane.y) + 110;
   const shops: ShopSlot[] = SHOPS.filter(d => d.slot < s.shopsPerRow)
     .map(d => ({ def: d, x: 1165 + d.slot * 90, fy: d.top ? y0 + 82 : y1 - 82, by: d.top ? y0 + 6 : y1 - 70, top: d.top }));
   return {
     W: rx + 120, H, PC, term: { x0: 420, x1, y0, y1 }, zone: { chk: 820, sec: 1110 },
     road: { thru: 270, curb: 340 }, bays: Array.from({ length: Math.floor((y1 - 120 - 450) / 200) + 1 }, (_, i) => 450 + i * 200), doors: twin ? [520, 780, 1090, 1400, 1660] : [PC - 230, PC, PC + 230],
     pier: { x0: x1, x1: pierEnd, y0: Math.min(...pierYs) - 90, y1: Math.max(...pierYs) + 90 }, piers: pierYs.map(y => ({ y, x0: x1, x1: pierEnd })),
-    desks, chkIsles, chkHead, kiosks, bags: bagYs.map(y => ({ x: BX, y })), bagIsles: [isle(BX, bagYs)], bagHead: { x: BX - 45, y: bagYs[0] }, bagVia, bagWest: { x: BX - 20, y: bagYs[0] - 70 }, secHead, lanes, priLane, secExit: 1104,
+    desks, chkIsles, chkHead, kiosks, bags: bagYs.map(y => ({ x: BX, y })), bagIsles: [isle(BX, bagYs)], bagHead: { x: BX - 45, y: bagYs[0] }, bagVia, bagWest: { x: BX - 20, y: bagYs[0] - 70 }, claims: Array.from({ length: s.claims }, (_, k) => ({ x: 960 + k * 70, y: claimY })), claimY, exitY: y1 - 36, secHead, lanes, priLane, secExit: 1104,
     shops, tables: pierYs.flatMap(y => [y - 175, y - 110, y + 110, y + 175]), stands, tw: { in: 410, out: 250, inX, outX, rx }, rail: { y: 70, stopX: 1030, walkX: 845 },
   };
 }
