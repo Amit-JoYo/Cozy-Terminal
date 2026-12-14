@@ -1,6 +1,7 @@
 import type { ShopDef, Station } from './config';
 import type { Pt, Stand } from './layout';
 import type { PlaneKind } from './stats';
+import type { Flight } from './flightdata';
 
 export interface Party { id: number; size: number; col: string; chk: Pool | null }
 export type PaxState = 'walk' | 'q' | 'toSvc' | 'svc' | 'hall' | 'gq';
@@ -29,6 +30,7 @@ export interface Gate extends Stand {
   hall: Pax[]; gq: Pax[]; cab: Pax[]; coming: number; state: GateState; t: number; plane: Plane | null; br: number;
   called: number; seated: number; cap: number; order: number[]; call: number; scanning: Pax | null; scan: number;
   n: number; emit: number; party: Party | null; kind: PlaneKind; scale: number; walking: number;
+  flight: Flight | null; arrived: number;
 }
 export interface Vehicle {
   type: 'car' | 'taxi' | 'van' | 'bus'; w: number; h: number; col: string; x: number; y: number;

@@ -1,7 +1,7 @@
 import { AirportDef, ShopDef, SHOPS } from './config';
 
 /** A parking stand hangs off one pier: `py` is that pier's centre line, `lane` and `outer` are how far the in/out taxi lanes lie from it. */
-export interface Stand { i: number; name: string; gx: number; top: boolean; transfer: boolean; py: number; lane: number; outer: number }
+export interface Stand { i: number; name: string; gx: number; top: boolean; transfer: boolean; py: number; lane: number; outer: number; intl?: boolean }
 export interface ShopSlot { def: ShopDef; x: number; fy: number; by: number; top: boolean }
 export interface Pt { x: number; y: number }
 export interface Rect { x0: number; y0: number; x1: number; y1: number }
@@ -32,15 +32,15 @@ export interface Layout {
 }
 
 /** Y of the first row of a stand column and the pier it hangs off, for the plans that have one or two piers. */
-function makeStands(gates: number, x1: number, twin: boolean, pc: number): Stand[] {
+function makeStands(gates: number, intl: number, x1: number, twin: boolean, pc: number): Stand[] {
   const out: Stand[] = [], count = [0, 0];
   for (let i = 0; i <= gates; i++) {
-    const transfer = i === gates;
-    if (!twin) { out.push({ i, name: transfer ? 'A1' : 'B' + (i + 1), gx: x1 + 160 + Math.floor(i / 2) * 240, top: i % 2 === 0, transfer, py: pc, lane: 340, outer: 500 }); continue; }
+    const transfer = i === gates, isIntl = !transfer && i >= gates - intl, iname = 'I' + (i - (gates - intl) + 1);
+    if (!twin) { out.push({ i, name: transfer ? 'A1' : isIntl ? iname : 'B' + (i + 1), gx: x1 + 160 + Math.floor(i / 2) * 240, top: i % 2 === 0, transfer, py: pc, lane: 340, outer: 500, intl: isIntl }); continue; }
     const pier = (i % 4) >> 1, top = i % 2 === 0, n = ++count[pier];
     // two piers 680 apart: the aircraft rows between them share one taxi lane
     const inner = pier === 0 ? !top : top;
-    out.push({ i, name: transfer ? 'A1' : 'BC'[pier] + n, gx: x1 + 160 + Math.floor(i / 4) * 240, top, transfer, py: pier ? 1430 : 750, lane: 340, outer: inner ? 340 : 500 });
+    out.push({ i, intl: isIntl, name: transfer ? 'A1' : isIntl ? iname : 'BC'[pier] + n, gx: x1 + 160 + Math.floor(i / 4) * 240, top, transfer, py: pier ? 1430 : 750, lane: 340, outer: inner ? 340 : 500 });
   }
   return out;
 }
@@ -91,7 +91,7 @@ export function buildLayout(def: AirportDef): Layout {
   if (!twin) while (!h.fits && y1 < 3600) { y1 += 2; h = hall(s, split, y0, y1, off); }
   const H = twin ? 2180 : y1 + 330, PC = (y0 + y1) / 2;
   const plazaW = s.shopsPerRow * 90 + 20, x1 = 1110 + plazaW;
-  const stands = makeStands(s.gates, x1, twin, PC);
+  const stands = makeStands(s.gates, s.intl, x1, twin, PC);
   const lastGx = Math.max(...stands.map(t => t.gx)), pierEnd = lastGx + 210;
   const inX = pierEnd + 110, outX = inX + 160, rx = outX + 160;
   const pierYs = [...new Set(stands.map(t => t.py))];

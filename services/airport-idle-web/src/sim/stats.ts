@@ -18,13 +18,14 @@ export interface Arr { on: boolean; every: number; size: number; min: number; ma
 export interface Stats {
   checkT: number; kioskT: number; bagT: number; claimT: number; scanT: number; priT: number; agentT: number; gateWait: number;
   patience: number; rows: number; cap: number; nFirst: number; nBiz: number;
-  nDesks: number; nKiosks: number; nBags: number; nClaims: number; nLanes: number; nGates: number; priority: boolean;
+  nDesks: number; nKiosks: number; nBags: number; nClaims: number; nLanes: number; nGates: number; nIntl: number; customs: boolean; priority: boolean;
   shopSvcMul: number; inst: { chk: number; bag: number; claim: number; sec: number; shop: number; gate: number }; arr: Record<Chan, Arr>; kind: PlaneKind;
   feeCheck: number; feeBag: number; feeClaim: number; feeSec: number; feePri: number; shopMul: number; fare: number;
   perkMul: number; lucky: number; priorityChance: number;
 }
 export const SHOP_CHANCE = .45;
 export const TERMINATE_CHANCE = .4; // share of connecting-flight passengers who end their trip here when a baggage claim is open
+export const ARRIVAL_LOAD = .75, INTL_CAP_MUL = 2, INTL_FARE_MUL = 2.4, INTL_WAIT_MUL = 1.6; // arriving passengers per seat; international: seats, fares and the wait between flights
 export const CLAIM_SPOTS = 8; // passengers who can collect from one belt at the same time
 export const BAG_CHANCE = .55; // share of passengers who check a bag when a bag drop is open
 export const SPEED_STEP = .96, INSTANT_STEP = .01, RATE_STEP = .93, SIZE_STEP = .06; // per upgrade level
@@ -46,7 +47,7 @@ export function derive(up: Up, def: AirportDef, perks: Up = {}): Stats {
     agentT: 1.0 * sp('board'), gateWait: 2 * Math.pow(.85, L('sched')),
     patience: 75 * (1 + .1 * L('seats')) * (L('marshal') ? 1.25 : 1) * (1 + .2 * P('calm')),
     rows, cap: rows * 4, nFirst: 2 * L('first'), nBiz: 2 * L('biz'),
-    nDesks: 1 + L('desk'), nKiosks: L('kiosk'), nBags: L('bag'), nClaims: L('claim'), nLanes: 1 + L('lane'), nGates: 1 + L('gate'), priority: L('priority') > 0,
+    nDesks: 1 + L('desk'), nKiosks: L('kiosk'), nBags: L('bag'), nClaims: L('claim'), nLanes: 1 + L('lane'), nGates: 1 + L('gate') + L('intlGate'), nIntl: L('intlGate'), customs: L('customs') > 0, priority: L('priority') > 0,
     shopSvcMul: sp('shopSpeed'), inst: { chk: q('chkQuick'), bag: q('bagQuick'), claim: q('claimQuick'), sec: q('secQuick'), shop: q('shopQuick'), gate: q('boardQuick') }, arr, kind: planeKind(rows),
     feeCheck: 2 * im * stationMul(up, 'check'), feeBag: 3 * im * stationMul(up, 'check'), feeClaim: 4 * im * stationMul(up, 'gate'), feeSec: 2 * im * stationMul(up, 'sec'), feePri: 5 * im * stationMul(up, 'sec'),
     shopMul: im * stationMul(up, 'shop') * (def.shopBoost ?? 1) * (1 + .15 * P('vip')), fare: 6 * im * stationMul(up, 'gate'),

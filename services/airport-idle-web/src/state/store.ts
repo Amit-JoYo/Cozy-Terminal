@@ -108,7 +108,7 @@ export class GameStore {
   upLevel(id: string): number { return this.world.ap.up[id] ?? 0; }
   upgradeState(id: string) {
     const u = upgradeById(id), l = this.upLevel(id), max = maxLevel(u, this.def), cost = upCost(u, l, this.def);
-    const need = u.req && !this.upLevel(u.req) ? upgradeById(u.req).name : '', locked = (u.unlock ?? 0) > this.level() || !!need;
+    const gateUp = upgradeById('gate'), need = u.req && !this.upLevel(u.req) ? upgradeById(u.req).name : u.id === 'customs' && this.upLevel('gate') < maxLevel(gateUp, this.def) ? gateUp.name : '', locked = (u.unlock ?? 0) > this.level() || !!need;
     return { u, l, max, cost, locked, need, maxed: l >= max, affordable: !locked && l < max && this.save.coins >= cost };
   }
   buy(id: string, silent = false): boolean {

@@ -232,8 +232,8 @@ export class Renderer {
       if (!g) {
         const y0 = s.top ? s.py - 310 : s.py + 90, h0 = P(l, s, -122, -88), h1 = P(l, s, 70, -8);
         this.gSt.fillStyle(0x504632, .16); this.gSt.fillRect(Math.min(h0.x, h1.x), Math.min(h0.y, h1.y), Math.abs(h1.x - h0.x), Math.abs(h1.y - h0.y));
-        const locked = i !== w.gates.length;
-        this.ghost('gg' + i, s.gx - 100, y0 + 60, 200, 100, locked ? t('Gate {name} (locked)', { name: s.name }) : t('Gate {name}', { name: s.name }), locked ? t('open earlier gates first') : this.price('gate'), 'gate', k);
+        const locked = i !== w.gates.length, noCustoms = s.intl && !w.st.customs;
+        this.ghost('gg' + i, s.gx - 100, y0 + 60, 200, 100, locked ? t('Gate {name} (locked)', { name: s.name }) : t(s.intl ? 'International gate {name}' : 'Gate {name}', { name: s.name }), locked ? t('open earlier gates first') : noCustoms ? t('needs International Terminal') : this.price(s.intl ? 'intlGate' : 'gate'), 'gate', k);
         return;
       }
       this.stand(g, g.state === 'boarding');

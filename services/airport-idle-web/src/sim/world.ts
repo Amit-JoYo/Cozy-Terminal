@@ -120,8 +120,8 @@ export class World {
     const ts = lay.stands.find(s => s.transfer);
     if (lv(ap.up, 'transfer') > 0 && !this.arrival && ts) this.arrival = this.mkGate(ts, 20);
   }
-  private mkGate(s: Pick<Gate, 'i' | 'name' | 'gx' | 'top' | 'transfer' | 'py' | 'lane' | 'outer'>, t: number): Gate {
-    return { ...s, hall: [], gq: [], cab: [], coming: 0, state: 'away', t, plane: null, br: 0, called: 0, seated: 0, cap: 12, order: [], call: 0, scanning: null, scan: 0, n: 0, emit: 0, party: null, kind: 'narrow', scale: 1, walking: 0 };
+  private mkGate(s: Pick<Gate, 'i' | 'name' | 'gx' | 'top' | 'transfer' | 'py' | 'lane' | 'outer' | 'intl'>, t: number): Gate {
+    return { ...s, hall: [], gq: [], cab: [], coming: 0, state: 'away', t, plane: null, br: 0, called: 0, seated: 0, cap: 12, order: [], call: 0, scanning: null, scan: 0, n: 0, emit: 0, party: null, kind: 'narrow', scale: 1, walking: 0, flight: null, arrived: 0 };
   }
 
   /* ----- helpers shared with flights.ts ----- */
@@ -227,6 +227,11 @@ export class World {
     return [{ x: lay.pier.x0 + 6, y: g.py }, { x: lay.zone.sec + 22, y: g.py }, { x: lay.zone.sec + 22, y: lay.claimY }, { x: lay.zone.sec - 14, y: lay.claimY }];
   }
   joinClaim = (p: Pax) => { if (this.claim) this.enqueue(p, this.claim); else this.joinSec(p); };
+  /** Arriving passengers with no baggage claim: out through the claim hall's corridor and the arrivals door. */
+  exitRoute(g: Gate): Pt[] {
+    const { lay } = this;
+    return [...this.claimRoute(g), { x: lay.zone.sec - 14, y: lay.exitY }, { x: lay.term.x0 + 20, y: lay.exitY }, { x: lay.term.x0 - 20, y: lay.exitY }, { x: lay.road.curb, y: lay.exitY + rndIn(this.rng, -20, 20) }, { x: 110, y: lay.exitY + rndIn(this.rng, -60, 60) }];
+  }
   /** Bag collected: pay, then out along the south corridor to the arrivals door. */
   private afterClaim(p: Pax, s: Srv) {
     this.pay(this.st.feeClaim, 'gate', p.x, p.y - 8); this.hooks.track('claims');
@@ -252,7 +257,7 @@ export class World {
   /* ----- arrivals: taxis, minibuses and buses at the curb, trains at the platform ----- */
   private spawnVehicle(chan: 'taxi' | 'van' | 'bus'): boolean {
     const free = this.bays.filter(b => !b.veh);
-    if (!free.length || this.pax.length > 150) return false;
+    if (!free.length || this.pax.length > 220) return false;
     const type = chan === 'taxi' ? (this.rng() < .35 ? 'car' : 'taxi') : chan, t = VT[type];
     const bay = free[intIn(this.rng, 0, free.length - 1)], n = this.partySize(chan);
     const v: Vehicle = { type, w: t.w, h: t.h, col: t.cols[intIn(this.rng, 0, t.cols.length - 1)], x: this.lay.road.thru, y: -120, bay, state: 'in', n, k: 0, tu: 0, party: this.newParty(n) };
@@ -262,7 +267,7 @@ export class World {
     const a = this.st.arr[chan]; return Math.max(1, Math.round(intIn(this.rng, a.min, a.max) * a.size));
   }
   private spawnTrain(): boolean {
-    if (this.trains.length || this.pax.length > 150) return false;
+    if (this.trains.length || this.pax.length > 220) return false;
     const n = this.partySize('train');
     this.trains.push({ x: this.lay.W + 520, len: 420, state: 'in', n, k: 0, tu: 0, party: this.newParty(n) }); return true;
   }

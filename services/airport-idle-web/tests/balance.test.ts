@@ -6,6 +6,7 @@ import { World } from '../src/sim/world';
 import type { Hooks } from '../src/sim/world';
 import { freshAirport } from '../src/state/save';
 import { GameStore } from '../src/state/store';
+import { ACHIEVEMENTS as ACH } from '../src/state/achievements';
 import { mulberry32 } from '../src/sim/util';
 
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } } as unknown as Storage; };
@@ -198,14 +199,14 @@ describe('baggage claim', () => {
   const claimUp = { transfer: 1, xferRate: 15, xferSize: 10, desk: 2, lane: 2, gate: 2 };
   it('about 40% of connecting passengers end their trip at the belt, pay, and leave', () => {
     const w = mk(0, { ...claimUp, claim: 1 }); let toClaim = 0, toSec = 0, claims = 0;
-    const jc = w.joinClaim, js = w.joinSec; w.joinClaim = p => { toClaim++; jc(p); }; w.joinSec = p => { if (p.transfer) toSec++; js(p); };
+    const jc = w.joinClaim, js = w.joinSec; w.joinClaim = p => { if (p.transfer) toClaim++; jc(p); }; w.joinSec = p => { if (p.transfer) toSec++; js(p); };
     let most = 0; w.hooks = { ...w.hooks, track(m: string) { if (m === 'claims') claims++; } }; run(w, 1500, () => { most = Math.max(most, w.claim?.srv.filter(s => s.cur).length ?? 0); });
     expect(most, 'passengers collecting at the same belt').toBeGreaterThanOrEqual(3);
     expect(toClaim + toSec).toBeGreaterThan(30); expect(toClaim / (toClaim + toSec)).toBeGreaterThan(.2); expect(toClaim / (toClaim + toSec)).toBeLessThan(.6);
     expect(claims).toBeGreaterThan(toClaim * .6); expect(w.ap.byStation.gate).toBeGreaterThan(0);
   });
   it('without a belt everyone still goes back through security', () => {
-    const w = mk(0, claimUp); let toClaim = 0; const jc = w.joinClaim; w.joinClaim = p => { toClaim++; jc(p); }; run(w, 900);
+    const w = mk(0, claimUp); let toClaim = 0; const jc = w.joinClaim; w.joinClaim = p => { if (p.transfer) toClaim++; jc(p); }; run(w, 900);
     expect(toClaim).toBe(0); expect(w.claim).toBeNull();
   });
   it('nobody on the way to or from the belt walks through the lanes, desks or bag counters', () => {
@@ -231,5 +232,40 @@ describe('baggage claim', () => {
     const g = new GameStore(mem()); g.save.coins = 1e12; g.save.airports.pinewood.pax = 5000;
     expect(g.upgradeState('claim').locked).toBe(true); expect(g.buy('claim')).toBe(false); expect(g.buy('transfer')).toBe(true); expect(g.buy('claim')).toBe(true);
     expect(g.upgradeState('claimSpeed').locked).toBe(false); expect(g.buy('claimSpeed')).toBe(true);
+  });
+});
+describe('arrivals on every flight', () => {
+  it('every landing deplanes before it boards, and the arrivals walk out when there is no claim', () => {
+    const w = mk(0, { gate: 2, desk: 2, lane: 2, taxiRate: 8, taxiSize: 6 }); const order = new Map<string, string[]>(); let out = 0;
+    w.hooks = { ...w.hooks, track() {} };
+    run(w, 1500, () => { for (const g of w.gates) { const s = order.get(g.name) ?? []; if (s[s.length - 1] !== g.state) { s.push(g.state); order.set(g.name, s); } } for (const p of w.pax) if (p.leaving === undefined && p.noPat && !p.transfer && p.y > w.lay.exitY - 60) out++; });
+    for (const [name, seq] of order) { const i = seq.indexOf('deplane'); expect(i, name).toBeGreaterThan(0); expect(seq[i - 1], name).toBe('arriving'); expect(seq[i + 1], name).toBe('boarding'); }
+    expect(w.gates.reduce((a, g) => a + g.arrived, 0)).toBeGreaterThan(10); expect(out).toBeGreaterThan(0);
+  });
+  it('with a baggage claim they collect a bag and pay for it', () => {
+    const w = mk(0, { gate: 2, desk: 2, lane: 2, taxiRate: 8, taxiSize: 6, transfer: 1, claim: 1 }); let fromGates = 0, claims = 0;
+    const jc = w.joinClaim; w.joinClaim = p => { if (!p.transfer) fromGates++; jc(p); };
+    w.hooks = { ...w.hooks, track(m: string) { if (m === 'claims') claims++; } }; run(w, 1500);
+    expect(fromGates).toBeGreaterThan(10); expect(claims).toBeGreaterThan(fromGates * .6);
+  });
+});
+
+describe('international flights', () => {
+  it('need every regular gate, the terminal and a level, then open wide-body gates', () => {
+    const g = new GameStore(mem()); g.save.coins = 1e13; g.save.achievements = ACH.map(a => a.id); g.save.airports.harbor.unlocked = true; g.save.airports.harbor.pax = 99999; g.switchAirport('harbor');
+    expect(g.upgradeState('customs').locked).toBe(true); expect(g.buy('customs')).toBe(false); expect(g.upgradeState('intlGate').locked).toBe(true);
+    for (let i = 0; i < 40; i++) g.buy('gate', true);
+    expect(g.buy('customs')).toBe(true); expect(g.upgradeState('intlGate').locked).toBe(false); expect(g.buy('intlGate')).toBe(true); expect(g.buy('intlGate')).toBe(false);
+    expect(g.world.gates.map(x => x.name)).toContain('I1');
+    expect(upgradesFor(AIRPORTS[0]).some(u => u.id === 'customs'), 'Pinewood has no international gates').toBe(false);
+  });
+  it('an international flight has twice the seats, a wide-body plane and pays much more per flight', () => {
+    const idx = AIRPORTS.findIndex(a => a.id === 'harbor'), a = AIRPORTS[idx];
+    const w = mk(idx, { gate: a.slots.gates - a.slots.intl - 1, customs: 1, intlGate: 1, desk: 3, lane: 3, kiosk: 2, taxiRate: 12, taxiSize: 10, van: 1, vanRate: 10, vanSize: 10, sched: 4 });
+    const i1 = w.gates.find(g => g.name === 'I1')!; expect(i1.intl).toBe(true);
+    let seats = 0, kind = '', flights = 0;
+    w.hooks = { ...w.hooks, track(m: string) { if (m === 'flight') flights++; } };
+    run(w, 2400, () => { if (i1.state === 'boarding' && i1.cap > seats) { seats = i1.cap; kind = i1.kind; } });
+    expect(seats).toBe(w.st.cap * 2); expect(kind).toBe('wide'); expect(flights).toBeGreaterThan(3);
   });
 });

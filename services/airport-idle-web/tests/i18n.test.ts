@@ -4,6 +4,7 @@ import { AIRPORTS, CHANNELS, SHOPS, STATION_NAME, TABS, UPGRADES } from '../src/
 import { PERKS } from '../src/sim/perks';
 import { ACHIEVEMENTS } from '../src/state/achievements';
 import { TRIALS } from '../src/state/challenges';
+import { CITIES_DOMESTIC, CITIES_INTL } from '../src/sim/flightdata';
 
 const sources = import.meta.glob('../src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const files = Object.entries(sources).filter(([p]) => !p.includes('/i18n/'));
@@ -61,6 +62,7 @@ describe('Hebrew for game data shown through t(field)', () => {
     need('shops', SHOPS.map(s => s.name));
     need('channels', Object.values(CHANNELS).map(c => c.name));
     need('stations', [...Object.values(STATION_NAME), ...TABS]);
+    need('cities', [...CITIES_DOMESTIC, ...CITIES_INTL]);
     need('gate states', ['away', 'arriving', 'boarding', 'closing', 'pushback', 'deplane']);
   });
   it('covers perks, achievements and trials', () => {
