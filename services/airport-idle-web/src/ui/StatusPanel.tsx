@@ -59,7 +59,8 @@ export function StatusPanel() {
     : t('Smooth flow! Spend coins on a new build or a station income upgrade.');
   const lvl = w.level, into = (ap.pax - (lvl - 1) * store.def.paxPerLevel) / store.def.paxPerLevel;
   const nDesk = w.chk.srv.length, nKiosk = w.kiosks.length, nLane = w.sec.srv.length;
-  const desks = [nDesk === 1 ? t('{n} desk', { n: nDesk }) : t('{n} desks', { n: nDesk }), ...(nKiosk ? [nKiosk === 1 ? t('{n} kiosk', { n: nKiosk }) : t('{n} kiosks', { n: nKiosk })] : [])].join(' + ');
+  const nBag = w.bag?.srv.length ?? 0;
+  const desks = [nDesk === 1 ? t('{n} desk', { n: nDesk }) : t('{n} desks', { n: nDesk }), ...(nKiosk ? [nKiosk === 1 ? t('{n} kiosk', { n: nKiosk }) : t('{n} kiosks', { n: nKiosk })] : []), ...(nBag ? [nBag === 1 ? t('{n} bag drop', { n: nBag }) : t('{n} bag drops', { n: nBag })] : [])].join(' + ');
   const lanes = [nLane === 1 ? t('{n} lane', { n: nLane }) : t('{n} lanes', { n: nLane }), ...(w.pri ? [t('priority')] : [])].join(' + ');
   const arrivals = (['taxi', 'van', 'bus', 'train', 'xfer'] as const).filter(c => st.arr[c].on).map(c => t('{name} every {n}s', { name: t(CHANNELS[c].name), n: Math.round(st.arr[c].every) })).join(' · ');
   const shops = w.shops.map(s => `${shortShop(s.def!.name)} ${s.q.length + (s.srv[0].cur ? 1 : 0)}`).join(' · ');
@@ -71,7 +72,7 @@ export function StatusPanel() {
       <ProgressBar value={into} thickness="large" />
       <small className="muted">{t('Arrivals:')} {arrivals}</small>
       <div className="stations">
-        <Station icon="desk" name={t('Check-in')} line={`${desks} · ${t('{n} in line', { n: cq })} · ${t('{n}/min', { n: Math.round(cr) })}`} per={cq / nC} bar={12} status={sC} earned={ap.byStation.check} />
+        <Station icon="desk" name={t('Check-in')} line={`${desks} · ${t('{n} in line', { n: cq + (w.bag?.q.length ?? 0) })} · ${t('{n}/min', { n: Math.round(cr) })}`} per={cq / nC} bar={12} status={sC} earned={ap.byStation.check} />
         <Station icon="shield" name={t('Security')} line={`${t('One shared line → {lanes}', { lanes })} · ${t('{n} in line', { n: sq })} · ${t('{n}/min', { n: Math.round(sr) })}`} per={sq / nL} bar={12} status={sS} earned={ap.byStation.sec} />
         <Station icon="bag" name={t('Shops')} line={w.shops.length ? `${shops} · ${t('about {n}% of passengers shop', { n: Math.round(SHOP_CHANCE * 100) })}` : t('No shops yet: build one in Build → Shops')} per={mq} bar={6} status={sH} earned={ap.byStation.shop} />
         <Station icon="plane" name={t('Gates & boarding')} line={`${gates} · ${t('{n} at gates', { n: hq })}`} per={hq / w.gates.length} bar={30} status={sG} earned={ap.byStation.gate} />

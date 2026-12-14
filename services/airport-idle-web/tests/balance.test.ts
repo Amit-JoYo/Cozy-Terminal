@@ -144,15 +144,44 @@ describe('check-in load balancing', () => {
 });
 
 describe('passenger routes', () => {
-  it.each(AIRPORTS.filter(a => a.idx === 0 || a.halls === 'split').map(a => [a.id, a.idx] as const))('nobody walks through the check-in desks or kiosks at %s', (_id, idx) => {
-    const w = mk(idx, { desk: 4, kiosk: 3, lane: 2, van: 1, vanRate: 6, taxiRate: 8 }), l = w.lay; let inside = 0, seen = 0;
+  it.each(AIRPORTS.map(a => [a.id, a.idx] as const))('nobody walks through the check-in desks, kiosks or bag counters at %s', (_id, idx) => {
+    const a = AIRPORTS[idx], w = mk(idx, { desk: a.slots.desks - 1, kiosk: Math.min(3, a.slots.kiosks), bag: Math.min(2, a.slots.bags), lane: 2, van: 1, vanRate: 6, taxiRate: 8 }), l = w.lay; let inside = 0, seen = 0;
     run(w, 500, () => {
       for (const p of w.pax) {
         seen++;
-        for (const r of l.chkIsles) if (p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1) inside++;                                    // a desk island
+        for (const r of [...l.chkIsles, ...l.bagIsles]) if (p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1) inside++;                    // a counter island
         for (const k of l.kiosks.slice(0, w.kiosks.length)) if (Math.abs(p.x - k.x) < 9 && p.y * k.dir > (k.y - 14 * k.dir) * k.dir && p.y * k.dir < (k.y + 12 * k.dir) * k.dir) inside++; // a kiosk body
       }
     });
-    expect(seen).toBeGreaterThan(1000); expect(inside).toBe(0);
+    expect(seen).toBeGreaterThan(800); expect(inside).toBe(0);
+  });
+});
+
+describe('baggage drop', () => {
+  it('is unused until built, then about half of the passengers check a bag and pay for it', () => {
+    const count = (up: Record<string, number>) => {
+      const w = mk(0, { desk: 4, kiosk: 2, lane: 3, gate: 3, van: 1, vanRate: 6, taxiRate: 8, ...up }); let joined = 0, checked = 0;
+      const join = w.joinBag; w.joinBag = p => { joined++; join(p); };
+      w.hooks = { ...w.hooks, earn(n, st) { if (st === 'check' && Math.abs(n - w.st.feeCheck) < 1e-9) checked++; } }; run(w, 900);
+      return { joined, checked, bag: w.bag };
+    };
+    const none = count({}), some = count({ bag: 2 });
+    expect(none.joined).toBe(0); expect(none.bag).toBeNull();
+    expect(some.checked).toBeGreaterThan(50); expect(some.joined / some.checked).toBeGreaterThan(.35); expect(some.joined / some.checked).toBeLessThan(.75);
+  });
+  it('speed and instant levels shorten the service and the counters are capped by the airport', () => {
+    const a = derive({ bag: 1 }, AIRPORTS[0]), b = derive({ bag: 1, bagSpeed: 20, bagQuick: 20 }, AIRPORTS[0]);
+    expect(b.bagT).toBeLessThan(a.bagT * .5); expect(b.inst.bag).toBeCloseTo(.2);
+    for (const air of AIRPORTS) expect(maxLevel(UPGRADES.find(u => u.id === 'bag')!, air), air.id).toBe(air.slots.bags);
+  });
+  it('bag upgrades wait for the first counter', () => {
+    const g = new GameStore(mem()); g.save.coins = 1e9; g.save.airports.pinewood.pax = 2000;
+    expect(g.upgradeState('bagSpeed').locked).toBe(true); expect(g.buy('bagSpeed')).toBe(false); expect(g.buy('bag')).toBe(true); expect(g.buy('bagSpeed')).toBe(true);
+  });
+  it('every hall has room for its bag drop under the desks and inside the terminal', () => {
+    for (const a of AIRPORTS) {
+      const l = mk(a.idx, {}).lay, deskEnd = Math.max(...l.chkIsles.map(r => r.y1)), bag = l.bagIsles[0];
+      expect(bag.y0, a.id).toBeGreaterThan(deskEnd + 60); expect(bag.y1 + 20, a.id).toBeLessThanOrEqual(l.term.y1); expect(l.bags.length, a.id).toBe(a.slots.bags);
+    }
   });
 });

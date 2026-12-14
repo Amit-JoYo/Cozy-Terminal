@@ -108,6 +108,17 @@ export const deskTex = (s: Phaser.Scene) => makeTex(s, 'st_desk', 30, 40, c => {
   c.fillStyle = '#26323b'; rr(c, 8, 7, 8, 11, 2); c.fill(); c.fillStyle = '#7fd1e0'; c.fillRect(9.5, 9, 5, 7);
   c.fillStyle = '#e9edef'; rr(c, 9, 22, 7, 8, 1.5); c.fill(); c.fillStyle = '#9aa5ab'; c.fillRect(10, 24, 5, 1.5); c.fillRect(10, 27, 5, 1.5);
 });
+export const bagTex = (s: Phaser.Scene) => makeTex(s, 'st_bag', 30, 40, c => {
+  c.translate(2, 2);
+  c.fillStyle = 'rgba(0,0,0,.18)'; rr(c, 2, 2, 18, 36, 4); c.fill();
+  const g = c.createLinearGradient(0, 0, 18, 0); g.addColorStop(0, '#d9822b'); g.addColorStop(1, '#b0661a');
+  c.fillStyle = g; rr(c, 0, 0, 18, 36, 4); c.fill();
+  c.fillStyle = '#3b4a54'; rr(c, 2, 2, 7, 32, 2); c.fill();                       // the belt running away from the passenger
+  c.fillStyle = '#6b7a84'; for (let y = 5; y < 32; y += 6) c.fillRect(2.5, y, 6, 1.2);
+  c.fillStyle = '#8b5a3c'; rr(c, 3, 8, 5, 8, 1.5); c.fill(); c.fillStyle = '#4d6fa8'; rr(c, 3, 21, 5, 7, 1.5); c.fill();   // suitcases
+  c.fillStyle = '#26323b'; rr(c, 11, 7, 6, 9, 2); c.fill(); c.fillStyle = '#7fd1e0'; c.fillRect(12, 9, 4, 5);   // screen
+  c.fillStyle = '#e9edef'; rr(c, 11, 21, 6, 8, 1.5); c.fill();                    // tag printer
+});
 export const kioskTex = (s: Phaser.Scene, on: boolean) => makeTex(s, 'st_kiosk' + on, 26, 34, c => {
   c.translate(3, 3);
   c.fillStyle = 'rgba(0,0,0,.2)'; rr(c, 3, 3, 18, 26, 4); c.fill();

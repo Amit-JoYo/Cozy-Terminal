@@ -1,6 +1,6 @@
 import { AirportDef, DAY_LEN, SHOPS, Station } from './config';
-import { buildLayout, Layout, Pt } from './layout';
-import { derive, lv, Stats, termLevel, SHOP_CHANCE } from './stats';
+import { buildLayout, Layout, Pt, Rect } from './layout';
+import { derive, lv, Stats, termLevel, BAG_CHANCE, SHOP_CHANCE } from './stats';
 import { clamp, dist, intIn, Rng, rndIn } from './util';
 import type { ActiveEvent, AirportSave, EventKind, Train, DayReport, Floater, Gate, Party, Pax, Plane, Pool, PoolKind, SfxName, Srv, Vehicle } from './types';
 import { gqSlot, hallSlot, stepPlanes } from './planes';
@@ -60,7 +60,7 @@ export class World {
   lay: Layout; st: Stats;
   pax: Pax[] = []; gates: Gate[] = []; vehicles: Vehicle[] = []; floaters: Floater[] = []; planes: Plane[] = [];
   feed: { d: number; t: number; msg: string }[] = []; feedVer = 0;
-  chk: Pool; kiosks: Pool[] = []; sec: Pool; pri: Pool | null = null; shops: Pool[] = [];
+  chk: Pool; kiosks: Pool[] = []; bag: Pool | null = null; sec: Pool; pri: Pool | null = null; shops: Pool[] = [];
   arrival: Gate | null = null; event: ActiveEvent | null = null; boost = 1; // boost: temporary income multiplier from the Double Income consumable
   bays: { y: number; veh: Vehicle | null }[];
   trains: Train[] = []; private chT: Record<string, number> = { taxi: 1, van: 6, bus: 12, train: 20 }; private rateAcc = 0; private rateT = 0; private pid = 0; private partyId = 0;
@@ -88,6 +88,8 @@ export class World {
         svc: () => this.st.kioskT, inst: () => this.st.inst.chk, next: p => this.afterCheck(p, this.st.feeCheck) });
       k.srv.push(mkSrv(x, y, { x, y: y + 18 * dir })); this.kiosks.push(k);
     }
+    if (st.nBags > 0 && !this.bag) this.bag = this.mkPool('bag', 'check', { slot: serp(lay.bagHead, 8, 16, 17, 40), svc: () => this.st.bagT, inst: () => this.st.inst.bag, next: (p, s) => this.afterBag(p, s) });
+    while (this.bag && this.bag.srv.length < st.nBags) { const d = lay.bags[this.bag.srv.length]; this.bag.srv.push(mkSrv(d.x, d.y, { x: d.x - 17, y: d.y })); }
     while (this.sec.srv.length < st.nLanes) { const ln = lay.lanes[this.sec.srv.length]; this.sec.srv.push(mkSrv(ln.x, ln.y, { x: ln.x - 8, y: ln.y + 12 })); }
     if (st.priority && !this.pri) {
       const { x: lx, y } = lay.priLane;
@@ -162,15 +164,25 @@ export class World {
   private afterCheck(p: Pax, fee: number) {
     this.pay(fee, 'check', p.x, p.y - 8);
     const l = this.lay, srv = p.srv, j = p.j * .6;
+    let path: Pt[] | null = null;
     if (p.pool?.kind === 'kiosk' && srv) {
       const x = srv.x + 26, dir = srv.spot.y > srv.y ? 1 : -1, up = srv.y - 32 * dir;   // the gap between two kiosks, then along the wall side
       const east = Math.max(...l.chkIsles.map(r => r.x1)) + 14, down = dir > 0 ? l.term.y0 + 160 : l.term.y1 - 160;   // and past the east side of every desk island
-      this.walk(p, [{ x, y: srv.spot.y + 2 * dir }, { x, y: up + j }, { x: east, y: up + j }, { x: east, y: down }], this.joinSec);
-    } else if (srv) {
-      const isle = l.chkIsles.reduce((a, b) => Math.abs(srv.y - (b.y0 + b.y1) / 2) < Math.abs(srv.y - (a.y0 + a.y1) / 2) ? b : a);
-      const north = srv.y - isle.y0 <= isle.y1 - srv.y, ey = north ? isle.y0 - 16 : isle.y1 + 16;
-      this.walk(p, [{ x: srv.x - 7, y: srv.y + (north ? -12 : 12) }, { x: srv.x - 7, y: ey + j }, { x: isle.x1 + 14, y: ey + j }], this.joinSec);   // out by the nearer end of the desk island
-    } else this.joinSec(p);
+      path = [{ x, y: srv.spot.y + 2 * dir }, { x, y: up + j }, { x: east, y: up + j }, { x: east, y: down }];
+    } else if (srv) path = this.islandExit(srv, l.chkIsles, j);   // out by the nearer end of the desk island
+    if (!path) { this.joinSec(p); return; }
+    if (this.bag && this.rng() < BAG_CHANCE) { path.push(l.bagVia, l.bagWest); this.walk(p, path, this.joinBag); } else this.walk(p, path, this.joinSec);
+  }
+  /** Leave a counter island by its nearer end and come round to its east side, so nobody walks through the counters. */
+  private islandExit(srv: Srv, isles: Rect[], j: number): Pt[] {
+    const isle = isles.reduce((a, b) => Math.abs(srv.y - (b.y0 + b.y1) / 2) < Math.abs(srv.y - (a.y0 + a.y1) / 2) ? b : a);
+    const north = srv.y - isle.y0 <= isle.y1 - srv.y, ey = north ? isle.y0 - 16 : isle.y1 + 16;
+    return [{ x: srv.x - 7, y: srv.y + (north ? -12 : 12) }, { x: srv.x - 7, y: ey + j }, { x: isle.x1 + 14, y: ey + j }];
+  }
+  joinBag = (p: Pax) => { if (this.bag) this.enqueue(p, this.bag); else this.joinSec(p); };
+  private afterBag(p: Pax, s: Srv) {
+    this.pay(this.st.feeBag, 'check', p.x, p.y - 8); this.hooks.track('bags');
+    this.walk(p, [...this.islandExit(s, this.lay.bagIsles, p.j * .6), this.lay.bagVia], this.joinSec);
   }
   joinSec = (p: Pax) => { this.enqueue(p, this.pri && p.vip && this.pri.q.length < 8 ? this.pri : this.sec); };
   private afterScan(p: Pax, s: Srv, fee: number) {
@@ -207,7 +219,11 @@ export class World {
   private leave(p: Pax) {
     const { lay } = this, dy = lay.doors.reduce((a, b) => Math.abs(b - p.y) < Math.abs(a - p.y) ? b : a);
     p.noPat = true; p.leaving = true;
-    this.walk(p, [{ x: lay.term.x0 + 20, y: dy }, { x: lay.term.x0 - 20, y: dy }, { x: lay.road.curb, y: dy + rndIn(this.rng, -20, 20) }, { x: 110, y: dy + rndIn(this.rng, -60, 60) }], q => { q.dead = true; });
+    // someone east of the check-in counters goes round the nearest end of the islands (or the gap between them) before heading for the door
+    const isl = [...lay.chkIsles].sort((a, b) => a.y0 - b.y0), gaps = [isl[0].y0 - 16, isl[isl.length - 1].y1 + 16];
+    for (let i = 1; i < isl.length; i++) gaps.push((isl[i - 1].y1 + isl[i].y0) / 2);
+    const gy = gaps.reduce((a, b) => Math.abs(b - p.y) < Math.abs(a - p.y) ? b : a), pre: Pt[] = p.x > isl[0].x1 ? [{ x: isl[0].x1 + 14, y: gy }, { x: isl[0].x0 - 40, y: gy }] : [];
+    this.walk(p, [...pre, { x: lay.term.x0 + 20, y: dy }, { x: lay.term.x0 - 20, y: dy }, { x: lay.road.curb, y: dy + rndIn(this.rng, -20, 20) }, { x: 110, y: dy + rndIn(this.rng, -60, 60) }], q => { q.dead = true; });
   }
 
   /* ----- arrivals: taxis, minibuses and buses at the curb, trains at the platform ----- */
@@ -315,7 +331,7 @@ export class World {
     ap.dayT += dt;
     this.stepEvents(dt);
     this.stepArrivals(dt); this.stepVehicles(dt); this.stepTrains(dt); this.rebalanceCheckin();
-    for (const pl of [this.chk, ...this.kiosks, this.sec, ...this.shops]) this.poolStep(pl, dt);
+    for (const pl of [this.chk, ...this.kiosks, ...(this.bag ? [this.bag] : []), this.sec, ...this.shops]) this.poolStep(pl, dt);
     if (this.pri) this.poolStep(this.pri, dt);
     runGates(this, dt); runArrival(this, dt); stepPlanes(this.planes, dt);
     this.planes = this.planes.filter(p => !p.dead);
@@ -352,7 +368,7 @@ export class World {
   /** One pass that numbers everyone in every line, so a passenger can find its slot without searching the queue. */
   private indexQueues() {
     const num = (a: Pax[]) => { for (let i = 0; i < a.length; i++) a[i].qi = i; };
-    num(this.chk.q); num(this.sec.q); if (this.pri) num(this.pri.q);
+    num(this.chk.q); num(this.sec.q); if (this.pri) num(this.pri.q); if (this.bag) num(this.bag.q);
     for (const k of this.kiosks) num(k.q); for (const s of this.shops) num(s.q);
     for (const g of this.gates) { num(g.hall); num(g.gq); }
   }

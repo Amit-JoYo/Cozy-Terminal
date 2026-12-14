@@ -5,12 +5,12 @@ import type { Station } from '../sim/config';
 import { clamp, fmtShort } from '../sim/util';
 import { P, bridgeEnd, rotPt } from '../sim/planes';
 import { PLANE_SCALE } from '../sim/stats';
-import { SS, trainTex, bridgeCabTex, deskTex, gseTex, kioskTex, laneTex, ensurePeopleAtlas, glowTex, PEOPLE_TEX, personFrame, shopTex, vehicleTex } from './sprites';
+import { SS, trainTex, bridgeCabTex, bagTex, deskTex, gseTex, kioskTex, laneTex, ensurePeopleAtlas, glowTex, PEOPLE_TEX, personFrame, shopTex, vehicleTex } from './sprites';
 import { getLang, isRtl, t } from '../i18n';
 
 export interface Hot { x: number; y: number; w: number; h: number; tab: string }
 const C = (h: string) => parseInt(h.slice(1), 16);
-const PRICE_TAB: Record<string, string> = { desk: 'Check-in', kiosk: 'Check-in', lane: 'Security', priority: 'Security', gate: 'Gates', transfer: 'Arrivals', van: 'Arrivals', bus: 'Arrivals', train: 'Arrivals' };
+const PRICE_TAB: Record<string, string> = { desk: 'Check-in', kiosk: 'Check-in', bag: 'Check-in', lane: 'Security', priority: 'Security', gate: 'Gates', transfer: 'Arrivals', van: 'Arrivals', bus: 'Arrivals', train: 'Arrivals' };
 const HEBREW = /[\u0590-\u05FF]/;
 /** Hebrew text is isolated as a right-to-left run, so numbers, Latin names and punctuation line up properly inside the (left-to-right) Phaser canvas. */
 const bidi = (s: string) => isRtl() && HEBREW.test(s) ? '\u2067' + s + '\u2069' : s;
@@ -112,6 +112,7 @@ export class Renderer {
       const glow = (key: string, x: number, y: number, size: number, col = warm, k = .75) => { if (inV(x, y)) this.sp.put(key, tex, x, y, { depth: 21, blend: add, tint: col, alpha: a * k, scale: size / 64 }); };
       w.chk.srv.forEach((s, i) => glow('lc' + i, s.x + 4, s.y, 96, 0xbfe8ff, .55));
       w.sec.srv.forEach((s, i) => glow('ls' + i, s.x + 50, s.y, 150, 0xbfe8ff, .5));
+      w.bag?.srv.forEach((s, i) => glow('lb' + i, s.x + 4, s.y, 96, 0xffd9a0, .55));
       w.shops.forEach(sp => { const sl = l.shops.find(z => z.def === sp.def)!; glow('lp' + sp.def!.id, sl.x, sl.by + (sl.top ? 36 : 32), 150, warm, .85); });
       w.gates.forEach(g => { const r = rotPt(l, g); glow('lg' + g.name, r.x, r.y, 120, 0xfff0c0, .7); });
       w.vehicles.forEach((v, i) => { for (const sx of [-1, 1]) glow('lv' + i + sx, v.x + sx * v.w * .32, v.y + v.h / 2 + 14, 54, 0xfff2c0, .9); });
@@ -169,6 +170,13 @@ export class Renderer {
       if (!kp) { if (i === w.kiosks.length && w.level >= 2) this.ghost('gk' + i, ks.x - 24, ks.y - 18, 48, 36, t('+ Kiosk'), this.price('kiosk'), 'kiosk', k); return; }
       const s = kp.srv[0]; this.sp.put('k' + i, kioskTex(this.scene, !!s.cur), ks.x + 1, ks.y, { depth: 1.2, rot: ks.dir > 0 ? 0 : Math.PI });
       if (s.cur) this.ring(g, ks.x, ks.y - 2 * ks.dir, 14, 1 - s.t / s.dur);
+    });
+    l.bags.forEach((d, i) => {
+      const s = w.bag?.srv[i], y = d.y, built = w.bag?.srv.length ?? 0;
+      if (!s) { if (i === built && w.level >= 3) this.ghost('gb', d.x - 8, y - 18, 56, 36, t('+ Bag Drop'), this.price('bag'), 'bag', k); return; }
+      this.sp.put('b' + i, bagTex(this.scene), d.x - 8, y - 19, { origin: 0, depth: 1.2, tint: s.down > 0 ? 0x8a949a : undefined });
+      this.staff(g, d.x + 14, y, -Math.PI / 2);
+      if (s.cur) { this.ring(g, d.x + 14, y, 10, 1 - s.t / s.dur); this.fillRR(g, d.x - 4, y - 22 - ((tm * 25) % 20), 9, 7, 2, '#8b5a3c'); }
     });
     const lane = (key: string, x: number, y: number, s: { cur: unknown; t: number; dur: number; down: number }, gold: boolean) => {
       this.sp.put(key, laneTex(this.scene, gold), x - 4, y - 22, { origin: 0, depth: 1.2 });

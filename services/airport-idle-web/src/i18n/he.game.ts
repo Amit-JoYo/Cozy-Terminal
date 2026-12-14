@@ -24,6 +24,8 @@ export const HE_GAME: Record<string, string> = {
   'break': 'הַפְסָקָה',
   '+ Desk': '+ דֶּלְפֵּק',
   '+ Kiosk': '+ קִיּוֹסְק',
+  '+ Bag Drop': '+ הַפְקָדַת מִזְוָדוֹת',
+  'BAG DROP': 'הַפְקָדַת מִזְוָדוֹת',
   'Lane {n}': 'נָתִיב {n}',
   'PRIORITY': 'עֲדִיפוּת',
   '{n} coins': '{n} מַטְבְּעוֹת',
