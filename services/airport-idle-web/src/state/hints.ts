@@ -32,10 +32,10 @@ export function pickHint(s: GameStore): Hint | null {
   if (first && g0 && !has('buy')) { // guided tour of the first airport
     if (!has('controls')) return { id: 'controls', anchor: null, dur: 6, text: t('Drag to look around, pinch or scroll to zoom. The buttons at the top jump between areas.') };
     if (!has('arrive')) return { id: 'arrive', anchor: { x: l.road.curb + 36, y: l.bays[1] }, view: 'landside', dur: 7, text: t('Passengers arrive at the curb by car, taxi, van or bus. Groups travel together.') };
-    if (!has('checkin')) return { id: 'checkin', anchor: { x: l.chkX, y: l.deskY[0] }, view: 'terminal', dur: 8, text: t('Check-in: everyone joins one shared line and the next free desk or kiosk takes them.') };
-    if (!has('security')) return { id: 'security', anchor: { x: l.laneX + 50, y: l.laneY[0] }, dur: 8, text: t('Security works the same way: one shared line feeds every lane. Each station pays a fee per passenger.') };
+    if (!has('checkin')) return { id: 'checkin', anchor: { x: l.desks[0].x, y: l.desks[0].y }, view: 'terminal', dur: 8, text: t('Check-in: everyone joins one shared line and the next free desk or kiosk takes them.') };
+    if (!has('security')) return { id: 'security', anchor: { x: l.lanes[0].x + 50, y: l.lanes[0].y }, dur: 8, text: t('Security works the same way: one shared line feeds every lane. Each station pays a fee per passenger.') };
     if (!has('gate')) return { id: 'gate', anchor: standC(l, g0), view: 'gates', dur: 9, text: t('Planes park nose-in at the gate. Tap a stand to watch that flight board.') };
-    if (canBuy(s, 'desk') || upsBought(s) > 0) return { id: 'buy', anchor: { x: l.chkX + 22, y: l.deskY[1] }, view: 'terminal', dur: 0, done: x => upsBought(x) > 0,
+    if (canBuy(s, 'desk') || upsBought(s) > 0) return { id: 'buy', anchor: { x: l.desks[1].x + 22, y: l.desks[1].y }, view: 'terminal', dur: 0, done: x => upsBought(x) > 0,
       text: t('You can afford an upgrade! Tap a dashed box to build it, or open Build for the full list.') };
   }
   const cq = w.chk.q.length + w.kiosks.reduce((a, k) => a + k.q.length, 0);
@@ -46,7 +46,7 @@ export function pickHint(s: GameStore): Hint | null {
   const slot = l.shops[0];
   if (!has('shops') && w.shops.length === 0 && s.save.coins >= 500 && w.ap.pax >= 10) return { id: 'shops', anchor: { x: slot.x, y: slot.fy + (slot.top ? 8 : -8) }, dur: 0, done: x => x.world.shops.length > 0,
     text: t('Shops pay extra on top of the fees. About 45% of passengers stop to shop.') };
-  if (!has('priority') && !w.pri && w.level >= 2 && canBuy(s, 'priority')) return { id: 'priority', anchor: { x: l.laneX + 52, y: l.priY }, dur: 9, text: t('Priority Lane: about 15% of passengers use a fast lane that pays a premium fee.') };
+  if (!has('priority') && !w.pri && w.level >= 2 && canBuy(s, 'priority')) return { id: 'priority', anchor: { x: l.priLane.x + 52, y: l.priLane.y }, dur: 9, text: t('Priority Lane: about 15% of passengers use a fast lane that pays a premium fee.') };
   const ts = l.stands.find(x => x.transfer)!;
   if (!has('transfer') && !w.arrival && w.level >= 3 && canBuy(s, 'transfer')) return { id: 'transfer', anchor: standC(l, ts), dur: 9, text: t('Transfer Hub: connecting flights bring passengers who shop more, but still go through security.') };
   const quiet = cq < 2 && w.sec.q.length < 2 && w.gates.every(g => g.hall.length < 4);

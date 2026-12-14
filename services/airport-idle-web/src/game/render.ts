@@ -110,8 +110,8 @@ export class Renderer {
     if (night > .05) {
       const a = Math.min(1, night), warm = 0xffd58a;
       const glow = (key: string, x: number, y: number, size: number, col = warm, k = .75) => { if (inV(x, y)) this.sp.put(key, tex, x, y, { depth: 21, blend: add, tint: col, alpha: a * k, scale: size / 64 }); };
-      w.chk.srv.forEach((s, i) => glow('lc' + i, l.chkX + 4, s.y, 96, 0xbfe8ff, .55));
-      w.sec.srv.forEach((s, i) => glow('ls' + i, l.laneX + 50, s.y, 150, 0xbfe8ff, .5));
+      w.chk.srv.forEach((s, i) => glow('lc' + i, s.x + 4, s.y, 96, 0xbfe8ff, .55));
+      w.sec.srv.forEach((s, i) => glow('ls' + i, s.x + 50, s.y, 150, 0xbfe8ff, .5));
       w.shops.forEach(sp => { const sl = l.shops.find(z => z.def === sp.def)!; glow('lp' + sp.def!.id, sl.x, sl.by + (sl.top ? 36 : 32), 150, warm, .85); });
       w.gates.forEach(g => { const r = rotPt(l, g); glow('lg' + g.name, r.x, r.y, 120, 0xfff0c0, .7); });
       w.vehicles.forEach((v, i) => { for (const sx of [-1, 1]) glow('lv' + i + sx, v.x + sx * v.w * .32, v.y + v.h / 2 + 14, 54, 0xfff2c0, .9); });
@@ -156,19 +156,19 @@ export class Renderer {
 
   private stations(tm: number, k: number) {
     const { world: w } = this.store, l = w.lay, g = this.gSt;
-    l.deskY.forEach((y, i) => {
-      const s = w.chk.srv[i];
-      if (!s) { if (i === w.chk.srv.length) this.ghost('gd', l.chkX - 8, y - 18, 56, 36, t('+ Desk'), this.price('desk'), 'desk', k); return; }
-      this.sp.put('d' + i, deskTex(this.scene), l.chkX - 8, y - 19, { origin: 0, depth: 1.2, tint: s.down > 0 ? 0x8a949a : undefined });
-      this.staff(g, l.chkX + 14, y, -Math.PI / 2);
-      if (s.cur) { this.ring(g, l.chkX + 14, y, 10, 1 - s.t / s.dur); this.fillRR(g, l.chkX + 23, y - 22 - ((tm * 25) % 20), 10, 10, 2, '#7a5a3a'); }
-      if (s.down > 0) this.labels.put('dk' + i, t('break'), l.chkX + 30, y, { size: 10, color: '#8a4b00' });
+    l.desks.forEach((d, i) => {
+      const s = w.chk.srv[i], y = d.y;
+      if (!s) { if (i === w.chk.srv.length) this.ghost('gd', d.x - 8, y - 18, 56, 36, t('+ Desk'), this.price('desk'), 'desk', k); return; }
+      this.sp.put('d' + i, deskTex(this.scene), d.x - 8, y - 19, { origin: 0, depth: 1.2, tint: s.down > 0 ? 0x8a949a : undefined });
+      this.staff(g, d.x + 14, y, -Math.PI / 2);
+      if (s.cur) { this.ring(g, d.x + 14, y, 10, 1 - s.t / s.dur); this.fillRR(g, d.x + 23, y - 22 - ((tm * 25) % 20), 10, 10, 2, '#7a5a3a'); }
+      if (s.down > 0) this.labels.put('dk' + i, t('break'), d.x + 30, y, { size: 10, color: '#8a4b00' });
     });
-    l.kioskX.forEach((x, i) => {
+    l.kiosks.forEach((ks, i) => {
       const kp = w.kiosks[i];
-      if (!kp) { if (i === w.kiosks.length && w.level >= 2) this.ghost('gk' + i, x - 24, l.kioskY - 18, 48, 36, t('+ Kiosk'), this.price('kiosk'), 'kiosk', k); return; }
-      const s = kp.srv[0]; this.sp.put('k' + i, kioskTex(this.scene, !!s.cur), x - 12, l.kioskY - 17, { origin: 0, depth: 1.2 });
-      if (s.cur) this.ring(g, x, l.kioskY - 2, 14, 1 - s.t / s.dur);
+      if (!kp) { if (i === w.kiosks.length && w.level >= 2) this.ghost('gk' + i, ks.x - 24, ks.y - 18, 48, 36, t('+ Kiosk'), this.price('kiosk'), 'kiosk', k); return; }
+      const s = kp.srv[0]; this.sp.put('k' + i, kioskTex(this.scene, !!s.cur), ks.x + 1, ks.y, { depth: 1.2, rot: ks.dir > 0 ? 0 : Math.PI });
+      if (s.cur) this.ring(g, ks.x, ks.y - 2 * ks.dir, 14, 1 - s.t / s.dur);
     });
     const lane = (key: string, x: number, y: number, s: { cur: unknown; t: number; dur: number; down: number }, gold: boolean) => {
       this.sp.put(key, laneTex(this.scene, gold), x - 4, y - 22, { origin: 0, depth: 1.2 });
@@ -177,13 +177,14 @@ export class Renderer {
       this.dot(g, x + 49, y + 6, 3.5, s.down > 0 ? '#8a949a' : s.cur ? (Math.floor(tm * 4) % 2 ? '#F2A541' : '#fff2cc') : '#2E8B57');
       this.staff(g, x + 80, y + 32); if (s.cur) this.ring(g, x + 80, y + 32, 10, 1 - s.t / s.dur);
     };
-    l.laneY.forEach((y, i) => {
+    l.lanes.forEach((ln, i) => {
       const s = w.sec.srv[i];
-      if (!s) { if (i === w.sec.srv.length) this.ghost('gl' + i, l.laneX - 4, y - 20, 112, 48, t('Lane {n}', { n: i + 1 }), this.price('lane'), 'lane', k); return; }
-      lane('l' + i, l.laneX, y, s, false);
+      if (!s) { if (i === w.sec.srv.length) this.ghost('gl' + i, ln.x - 4, ln.y - 20, 112, 48, t('Lane {n}', { n: i + 1 }), this.price('lane'), 'lane', k); return; }
+      lane('l' + i, ln.x, ln.y, s, false);
     });
-    if (w.pri) { lane('lp', l.laneX, l.priY, w.pri.srv[0], true); this.labels.put('pri', t('PRIORITY'), l.laneX + 52, l.priY - 22, { size: 10, color: '#8a6b1f' }); }
-    else this.ghost('gp', l.laneX - 4, l.priY - 20, 112, 48, t('Priority Lane'), this.price('priority'), 'priority', k);
+    const pl = l.priLane;
+    if (w.pri) { lane('lp', pl.x, pl.y, w.pri.srv[0], true); this.labels.put('pri', t('PRIORITY'), pl.x + 52, pl.y - 22, { size: 10, color: '#8a6b1f' }); }
+    else this.ghost('gp', pl.x - 4, pl.y - 20, 112, 48, t('Priority Lane'), this.price('priority'), 'priority', k);
     for (const sl of l.shops) {
       const d = sl.def, by = sl.by, x = sl.x - 40, sp = w.shops.find(z => z.def === d);
       if (!sp) { this.ghost('gs' + d.id, x, by, 80, 64, t(d.name), this.price(d.id), d.id, k); continue; }

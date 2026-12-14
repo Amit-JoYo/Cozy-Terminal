@@ -144,14 +144,13 @@ describe('check-in load balancing', () => {
 });
 
 describe('passenger routes', () => {
-  it('nobody walks through the check-in desks or kiosks', () => {
-    const w = mk(0, { desk: 4, kiosk: 3, lane: 2, van: 1, vanRate: 6, taxiRate: 8 }), l = w.lay;
-    const d0 = l.deskY[0] - 40, d1 = l.deskY[l.deskY.length - 1] + 40; let inside = 0, seen = 0;
+  it.each(AIRPORTS.filter(a => a.idx === 0 || a.halls === 'split').map(a => [a.id, a.idx] as const))('nobody walks through the check-in desks or kiosks at %s', (_id, idx) => {
+    const w = mk(idx, { desk: 4, kiosk: 3, lane: 2, van: 1, vanRate: 6, taxiRate: 8 }), l = w.lay; let inside = 0, seen = 0;
     run(w, 500, () => {
       for (const p of w.pax) {
         seen++;
-        if (p.x > l.chkX + 4 && p.x < l.chkX + 34 && p.y > d0 && p.y < d1) inside++;                       // the desk island
-        for (const kx of l.kioskX.slice(0, w.kiosks.length)) if (Math.abs(p.x - kx) < 9 && p.y > l.kioskY - 14 && p.y < l.kioskY + 12) inside++; // a kiosk body
+        for (const r of l.chkIsles) if (p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1) inside++;                                    // a desk island
+        for (const k of l.kiosks.slice(0, w.kiosks.length)) if (Math.abs(p.x - k.x) < 9 && p.y * k.dir > (k.y - 14 * k.dir) * k.dir && p.y * k.dir < (k.y + 12 * k.dir) * k.dir) inside++; // a kiosk body
       }
     });
     expect(seen).toBeGreaterThan(1000); expect(inside).toBe(0);

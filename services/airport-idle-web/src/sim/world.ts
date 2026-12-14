@@ -81,19 +81,19 @@ export class World {
   /** Re-derive stats and build any station the upgrades now allow. Call after every purchase. */
   sync() {
     const { lay, ap, def } = this; this.st = derive(ap.up, def, this.perks); const st = this.st;
-    while (this.chk.srv.length < st.nDesks) { const y = lay.deskY[this.chk.srv.length]; this.chk.srv.push(mkSrv(lay.chkX, y, { x: lay.chkX - 17, y })); }
+    while (this.chk.srv.length < st.nDesks) { const d = lay.desks[this.chk.srv.length]; this.chk.srv.push(mkSrv(d.x, d.y, { x: d.x - 17, y: d.y })); }
     while (this.kiosks.length < st.nKiosks) {
-      const x = lay.kioskX[this.kiosks.length];
-      const k = this.mkPool('kiosk', 'check', { slot: (i, p) => ({ x: x + (p ? p.j * .4 : 0), y: lay.kioskY + 34 + Math.min(i, 9) * 15 }),
+      const { x, y, dir } = lay.kiosks[this.kiosks.length];
+      const k = this.mkPool('kiosk', 'check', { slot: (i, p) => ({ x: x + (p ? p.j * .4 : 0), y: y + dir * (34 + Math.min(i, 9) * 15) }),
         svc: () => this.st.kioskT, inst: () => this.st.inst.chk, next: p => this.afterCheck(p, this.st.feeCheck) });
-      k.srv.push(mkSrv(x, lay.kioskY, { x, y: lay.kioskY + 18 })); this.kiosks.push(k);
+      k.srv.push(mkSrv(x, y, { x, y: y + 18 * dir })); this.kiosks.push(k);
     }
-    while (this.sec.srv.length < st.nLanes) { const y = lay.laneY[this.sec.srv.length]; this.sec.srv.push(mkSrv(lay.laneX, y, { x: lay.laneX - 8, y: y + 12 })); }
+    while (this.sec.srv.length < st.nLanes) { const ln = lay.lanes[this.sec.srv.length]; this.sec.srv.push(mkSrv(ln.x, ln.y, { x: ln.x - 8, y: ln.y + 12 })); }
     if (st.priority && !this.pri) {
-      const y = lay.priY;
-      this.pri = this.mkPool('pri', 'sec', { slot: (i, p) => ({ x: lay.laneX - 22 - Math.min(i, 8) * 15, y: y + 12 + (p ? p.j * .25 : 0) }),
+      const { x: lx, y } = lay.priLane;
+      this.pri = this.mkPool('pri', 'sec', { slot: (i, p) => ({ x: lx - 22 - Math.min(i, 8) * 15, y: y + 12 + (p ? p.j * .25 : 0) }),
         svc: () => this.st.priT, inst: () => this.st.inst.sec, next: (p, s) => this.afterScan(p, s, this.st.feePri) });
-      this.pri.srv.push(mkSrv(lay.laneX, y, { x: lay.laneX - 8, y: y + 12 }));
+      this.pri.srv.push(mkSrv(lx, y, { x: lx - 8, y: y + 12 }));
     }
     for (const sl of lay.shops) if (lv(ap.up, sl.def.id) > 0 && !this.shops.some(s => s.def === sl.def)) {
       const dir = sl.top ? 1 : -1;
@@ -163,11 +163,13 @@ export class World {
     this.pay(fee, 'check', p.x, p.y - 8);
     const l = this.lay, srv = p.srv, j = p.j * .6;
     if (p.pool?.kind === 'kiosk' && srv) {
-      const x = srv.x + 26, up = l.kioskY - 32;                         // the gap between two kiosks, then along the wall side
-      this.walk(p, [{ x, y: srv.spot.y + 2 }, { x, y: up + j }, { x: l.chkX - 60, y: up + j }], this.joinSec);
+      const x = srv.x + 26, dir = srv.spot.y > srv.y ? 1 : -1, up = srv.y - 32 * dir;   // the gap between two kiosks, then along the wall side
+      const east = Math.max(...l.chkIsles.map(r => r.x1)) + 14, down = dir > 0 ? l.term.y0 + 160 : l.term.y1 - 160;   // and past the east side of every desk island
+      this.walk(p, [{ x, y: srv.spot.y + 2 * dir }, { x, y: up + j }, { x: east, y: up + j }, { x: east, y: down }], this.joinSec);
     } else if (srv) {
-      const d0 = l.deskY[0] - 40, d1 = l.deskY[l.deskY.length - 1] + 40, north = srv.y - d0 <= d1 - srv.y, ey = north ? d0 - 16 : d1 + 16;
-      this.walk(p, [{ x: l.chkX - 7, y: srv.y + (north ? -12 : 12) }, { x: l.chkX - 7, y: ey + j }, { x: l.chkX + 48, y: ey + j }], this.joinSec);   // out by the nearer end of the desk island
+      const isle = l.chkIsles.reduce((a, b) => Math.abs(srv.y - (b.y0 + b.y1) / 2) < Math.abs(srv.y - (a.y0 + a.y1) / 2) ? b : a);
+      const north = srv.y - isle.y0 <= isle.y1 - srv.y, ey = north ? isle.y0 - 16 : isle.y1 + 16;
+      this.walk(p, [{ x: srv.x - 7, y: srv.y + (north ? -12 : 12) }, { x: srv.x - 7, y: ey + j }, { x: isle.x1 + 14, y: ey + j }], this.joinSec);   // out by the nearer end of the desk island
     } else this.joinSec(p);
   }
   joinSec = (p: Pax) => { this.enqueue(p, this.pri && p.vip && this.pri.q.length < 8 ? this.pri : this.sec); };
@@ -199,7 +201,7 @@ export class World {
   }
   /** Connecting passengers walk back from the pier to the shared security line: they do not skip screening. */
   transferRoute(g: Gate): Pt[] {
-    const { lay } = this, y = lay.priY - 40;
+    const { lay } = this, y = lay.priLane.y - 40;
     return [{ x: lay.pier.x0 + 6, y: g.py }, { x: lay.zone.sec + 22, y: g.py }, { x: lay.zone.sec + 22, y }, { x: lay.secHead.x + 10, y }];
   }
   private leave(p: Pax) {

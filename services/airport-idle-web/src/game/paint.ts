@@ -170,12 +170,13 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
   zn(420, zone.chk, pal.floor, '#d4dcdf'); zn(zone.chk, zone.sec, '#e6e3d8', '#d6d2c4'); zn(zone.sec, term.x1, pal.plaza, '#e5d9bb');
   g.fillStyle = '#8f8572'; g.fillRect(zone.chk - 3, term.y0, 6, 120); g.fillRect(zone.chk - 3, term.y1 - 120, 6, 120);
   g.fillStyle = 'rgba(150,204,220,.85)';
-  const gaps = [l.priY, ...l.laneY];
+  const gaps = [l.priLane.y, ...l.lanes.map(p => p.y)].sort((a, b) => a - b);
   for (let i = 0; i <= gaps.length; i++) { const y0 = i ? gaps[i - 1] + 28 : term.y0, y1 = i < gaps.length ? gaps[i] - 4 : term.y1; g.fillRect(zone.sec - 3, y0, 6, y1 - y0); }
   g.fillStyle = 'rgba(150,204,220,.9)'; g.fillRect(414, term.y0, 8, term.y1 - term.y0);
   for (const dy of l.doors) { g.fillStyle = '#f2f2ec'; g.fillRect(412, dy - 26, 12, 52); g.fillStyle = '#F2A541'; g.fillRect(412, dy - 28, 12, 3); g.fillRect(412, dy + 25, 12, 3); }
-  const d0 = l.deskY[0] - 40, d1 = l.deskY[l.deskY.length - 1] + 40;
-  g.fillStyle = '#9aa5ab'; rr(g, l.chkX + 22, d0, 12, d1 - d0, 4); g.fill(); g.fillStyle = '#c9d1d6'; rr(g, l.chkX + 4, d0, 16, d1 - d0, 4); g.fill();
+  for (const r of l.chkIsles) {
+    g.fillStyle = '#9aa5ab'; rr(g, r.x0 + 18, r.y0, 12, r.y1 - r.y0, 4); g.fill(); g.fillStyle = '#c9d1d6'; rr(g, r.x0, r.y0, 16, r.y1 - r.y0, 4); g.fill();
+  }
   snakeTape(g, l.chkHead, 8, 16, 8); snakeTape(g, l.secHead, 8, 15, 14);
   for (const ty of l.tables) for (let x = 1160; x < term.x1 - 10; x += 58) {
     g.fillStyle = '#d8c9a8'; g.beginPath(); g.arc(x, ty, 11, 0, 7); g.fill();

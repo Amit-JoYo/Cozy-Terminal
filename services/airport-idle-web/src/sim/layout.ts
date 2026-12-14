@@ -4,6 +4,9 @@ import { AirportDef, ShopDef, SHOPS } from './config';
 export interface Stand { i: number; name: string; gx: number; top: boolean; transfer: boolean; py: number; lane: number; outer: number }
 export interface ShopSlot { def: ShopDef; x: number; fy: number; by: number; top: boolean }
 export interface Pt { x: number; y: number }
+export interface Rect { x0: number; y0: number; x1: number; y1: number }
+/** A self-service kiosk sits on a wall; dir is the way its queue grows (1 = down from the north wall, -1 = up from the south wall). */
+export interface KioskSpot { x: number; y: number; dir: 1 | -1 }
 export interface Layout {
   /** PC is the vertical middle of the terminal (and where the runway exit joins the taxiways). */
   W: number; H: number; PC: number;
@@ -13,10 +16,10 @@ export interface Layout {
   bays: number[]; doors: number[];
   pier: { x0: number; x1: number; y0: number; y1: number };
   piers: { y: number; x0: number; x1: number }[];
-  chkX: number; deskY: number[]; chkHead: Pt;
-  kioskX: number[]; kioskY: number;
-  secHead: Pt; laneX: number; laneY: number[]; secExit: number;
-  priY: number;
+  /** Desks, kiosks and lanes are free positions, so a bank can be split into several islands around one shared queue. */
+  desks: Pt[]; chkIsles: Rect[]; chkHead: Pt;
+  kiosks: KioskSpot[];
+  secHead: Pt; lanes: Pt[]; priLane: Pt; secExit: number;
   shops: ShopSlot[];
   tables: number[];
   rail: { y: number; stopX: number; walkX: number };
@@ -38,26 +41,43 @@ function makeStands(gates: number, x1: number, twin: boolean): Stand[] {
   return out;
 }
 
+/** Counter island: the grey bars a bank of desks stands on, with a margin of 40 above and below the outer desks. */
+const isle = (x: number, ys: number[]): Rect => ({ x0: x + 4, x1: x + 34, y0: Math.min(...ys) - 40, y1: Math.max(...ys) + 40 });
+/** `n` positions spread round a centre, `gap` apart. */
+const around = (c: number, n: number, gap: number) => Array.from({ length: n }, (_, k) => c + (k - (n - 1) / 2) * gap);
+
 /** All coordinates of an airport, generated from its slot counts and floor plan. Everything is a pure function of the definition. */
 export function buildLayout(def: AirportDef): Layout {
-  const s = def.slots, twin = def.plan === 'twin', H = twin ? 2180 : 1500, y0 = 330, y1 = twin ? 1850 : 1170, PC = (y0 + y1) / 2;
+  const s = def.slots, twin = def.plan === 'twin', split = def.halls === 'split', H = twin ? 2180 : 1500, y0 = 330, y1 = twin ? 1850 : 1170, PC = (y0 + y1) / 2;
   const plazaW = s.shopsPerRow * 90 + 20, x1 = 1110 + plazaW;
   const stands = makeStands(s.gates, x1, twin);
   const lastGx = Math.max(...stands.map(t => t.gx)), pierEnd = lastGx + 210;
   const inX = pierEnd + 110, outX = inX + 160, rx = outX + 160;
   const pierYs = [...new Set(stands.map(t => t.py))];
-  const deskY = Array.from({ length: s.desks }, (_, i) => PC + (i - (s.desks - 1) / 2) * 58);
-  const laneY = Array.from({ length: s.lanes }, (_, i) => PC + (i - (s.lanes - 1) / 2) * 84);
-  const priY = laneY[0] - 84;
+  const CX = 760, LX = 990;
+
+  let desks: Pt[], chkIsles: Rect[], chkHead: Pt, kiosks: KioskSpot[], lanes: Pt[], priLane: Pt, secHead: Pt;
+  if (!split) {
+    const deskY = around(PC, s.desks, 58), laneY = around(PC, s.lanes, 84), priY = laneY[0] - 84;
+    desks = deskY.map(y => ({ x: CX, y })); chkIsles = [isle(CX, deskY)]; chkHead = { x: 715, y: deskY[0] };
+    kiosks = Array.from({ length: s.kiosks }, (_, i) => ({ x: 520 + i * 52, y: y0 + 62, dir: 1 as const }));
+    lanes = laneY.map(y => ({ x: LX, y })); priLane = { x: LX, y: priY }; secHead = { x: 950, y: priY + 50 };
+  } else {
+    // two islands north and south of one shared queue in the middle: the next free desk or lane is picked from either
+    const nN = Math.ceil(s.desks / 2), north = around(PC - 240, nN, 58), south = around(PC + 240, s.desks - nN, 58);
+    desks = Array.from({ length: s.desks }, (_, i) => ({ x: CX, y: i % 2 ? south[i >> 1] : north[i >> 1] }));
+    chkIsles = [isle(CX, north), isle(CX, south)]; chkHead = { x: 715, y: PC - 60 };
+    kiosks = Array.from({ length: s.kiosks }, (_, i) => i % 2 ? { x: 520 + (i >> 1) * 52, y: y1 - 62, dir: -1 as const } : { x: 520 + (i >> 1) * 52, y: y0 + 62, dir: 1 as const });
+    lanes = Array.from({ length: s.lanes }, (_, i) => ({ x: LX, y: PC + (i % 2 ? 1 : -1) * (190 + (i >> 1) * 84) }));
+    priLane = { x: LX, y: PC - 70 }; secHead = { x: 950, y: PC - 20 };
+  }
   const shops: ShopSlot[] = SHOPS.filter(d => d.slot < s.shopsPerRow)
     .map(d => ({ def: d, x: 1165 + d.slot * 90, fy: d.top ? y0 + 82 : y1 - 82, by: d.top ? y0 + 6 : y1 - 70, top: d.top }));
   return {
     W: rx + 120, H, PC, term: { x0: 420, x1, y0, y1 }, zone: { chk: 820, sec: 1110 },
     road: { thru: 270, curb: 340 }, bays: twin ? [450, 650, 850, 1050, 1250, 1450, 1650] : [450, 650, 850, 1050], doors: twin ? [520, 780, 1090, 1400, 1660] : [520, 750, 980],
     pier: { x0: x1, x1: pierEnd, y0: Math.min(...pierYs) - 90, y1: Math.max(...pierYs) + 90 }, piers: pierYs.map(y => ({ y, x0: x1, x1: pierEnd })),
-    chkX: 760, deskY, chkHead: { x: 715, y: deskY[0] },
-    kioskX: Array.from({ length: s.kiosks }, (_, i) => 520 + i * 52), kioskY: 392,
-    secHead: { x: 950, y: priY + 50 }, laneX: 990, laneY, secExit: 1104, priY,
+    desks, chkIsles, chkHead, kiosks, secHead, lanes, priLane, secExit: 1104,
     shops, tables: pierYs.flatMap(y => [y - 175, y - 110, y + 110, y + 175]), stands, tw: { in: 410, out: 250, inX, outX, rx }, rail: { y: 70, stopX: 1030, walkX: 845 },
   };
 }
