@@ -125,6 +125,15 @@ export const HE_BUILD: Record<string, string> = {
   'Aircraft': 'מְטוֹסִים',
   'Arrivals': 'הַגָּעוֹת',
   'Departures': 'יְצִיאוֹת',
+  'Decor': 'קִשּׁוּטִים',
+  'Potted Plants': 'עֲצִיצִים',
+  'Fountain': 'מַזְרֵקָה',
+  'Statue': 'פֶּסֶל',
+  'Aquarium': 'אַקְוַרְיוּם',
+  'Each plant: about +{n}% income and calmer, happier passengers': 'כָּל עָצִיץ: כְּ־{n}% יוֹתֵר הַכְנָסָה וְנוֹסְעִים רְגוּעִים וּמְרֻצִּים יוֹתֵר',
+  'Each fountain: about +{n}% income and calmer, happier passengers': 'כָּל מַזְרֵקָה: כְּ־{n}% יוֹתֵר הַכְנָסָה וְנוֹסְעִים רְגוּעִים וּמְרֻצִּים יוֹתֵר',
+  'Each statue: about +{n}% income and calmer, happier passengers': 'כָּל פֶּסֶל: כְּ־{n}% יוֹתֵר הַכְנָסָה וְנוֹסְעִים רְגוּעִים וּמְרֻצִּים יוֹתֵר',
+  'Each aquarium: about +{n}% income and calmer, happier passengers': 'כָּל אַקְוַרְיוּם: כְּ־{n}% יוֹתֵר הַכְנָסָה וְנוֹסְעִים רְגוּעִים וּמְרֻצִּים יוֹתֵר',
 
   // Arrival channels (CHANNELS[].name in sim/config.ts)
   'Taxis': 'מוֹנִיּוֹת',

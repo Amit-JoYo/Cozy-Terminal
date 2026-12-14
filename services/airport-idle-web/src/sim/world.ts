@@ -143,7 +143,7 @@ export class World {
   served(age: number, fareQ: number) {
     const ap = this.ap, lvl = this.level;
     this.hooks.track('pax'); if (this.storm) this.hooks.track('stormPax'); if (this.event?.kind === 'rush') this.hooks.track('rushPax');
-    ap.pax++; ap.today.pax++; ap.today.wait += age; ap.sat = clamp(ap.sat + (100 * fareQ - ap.sat) * .04, 0, 100); this.hooks.served();
+    ap.pax++; ap.today.pax++; ap.today.wait += age; ap.sat = clamp(ap.sat + (clamp(100 * fareQ + this.st.decorHappy, 0, 100) - ap.sat) * .04, 0, 100); this.hooks.served();
     if (this.level > lvl) { this.hooks.toast(t('{name} reached terminal level {level}! New builds unlocked.', { name: t(this.def.name), level: this.level })); this.hooks.sfx('levelup'); }
   }
   private enqueue(p: Pax, pl: Pool) { pl.q.push(p); p.pool = pl; p.qt = 0; p.st = 'q'; }

@@ -55,6 +55,7 @@ export function pickHint(s: GameStore): Hint | null {
   if (!has('spend') && s.save.gems >= Math.min(...PERKS.filter(p => p.kind === 'perk').map(p => p.base))) return { id: 'spend', anchor: null, dur: 12, action: 'goals', text: t('You have enough diamonds for a special upgrade! Open the Goals tab, then Diamond shop.') };
   if (!has('backup') && !s.save.backupAt && s.save.lifePax >= 300) return { id: 'backup', anchor: null, dur: 14, action: 'settings', text: t('Tip: make a backup of your game in Settings. Saves live in this browser only, so a backup protects your progress.') };
   if (!has('world') && s.hasAffordableAirport()) return { id: 'world', anchor: null, dur: 12, action: 'world', text: t('A new airport is for sale! Open the World map to buy it and grow your network.') };
+  if (!has('decor') && w.level >= 3 && !s.upLevel('plants') && canBuy(s, 'plants')) { const sp = l.decor.find(x => x.id === 'plants')!; return { id: 'decor', anchor: { x: sp.x, y: sp.y }, view: 'terminal', dur: 10, text: t('Decor: plants, fountains and statues keep passengers calm and happy (they wait longer) and add income. Build > Decor.') }; }
   if (!has('bagdrop') && !w.bag && w.level >= 3 && canBuy(s, 'bag')) return { id: 'bagdrop', anchor: { x: l.bags[0].x, y: l.bags[0].y }, view: 'terminal', dur: 10, text: t('Baggage drop: about half of the passengers check a bag after check-in. Build counters in Build > Check-in; each bag pays a fee.') };
   return null;
 }

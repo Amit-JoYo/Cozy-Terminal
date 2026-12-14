@@ -8,6 +8,7 @@ import { freshAirport } from '../src/state/save';
 import { GameStore } from '../src/state/store';
 import { ACHIEVEMENTS as ACH } from '../src/state/achievements';
 import { arrivalRows, departureRows } from '../src/sim/boards';
+import { DECOR, decorRoom } from '../src/sim/decor';
 import { mulberry32 } from '../src/sim/util';
 
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } } as unknown as Storage; };
@@ -283,4 +284,33 @@ describe('flight boards', () => {
     expect(ordered).toBe(true); expect(dep.has('BOARDING')).toBe(true); expect(dep.has('DEPARTED')).toBe(true); expect(arr.has('LANDED')).toBe(true);
     expect(departureRows(w, 2).length).toBeLessThanOrEqual(2);
   }, 60000);
+});
+describe('decor', () => {
+  it('every airport has room for every kind, on free plaza ground away from the walking lines', () => {
+    for (const a of AIRPORTS) {
+      const l = mk(a.idx, {}).lay;
+      for (const d of DECOR) {
+        const spots = l.decor.filter(s => s.id === d.id);
+        expect(spots.length, `${a.id} ${d.id}`).toBeGreaterThan(0); expect(spots.length).toBe(decorRoom(a, d.id)); expect(maxLevel(UPGRADES.find(u => u.id === d.id)!, a)).toBe(spots.length);
+        expect(spots.map(s => s.n)).toEqual(spots.map((_, i) => i));
+      }
+      for (const s of l.decor) {
+        expect(s.x, a.id).toBeGreaterThan(l.zone.sec + 60); expect(s.x, a.id).toBeLessThan(l.term.x1); expect(s.y, a.id).toBeGreaterThan(l.term.y0 + 100); expect(s.y, a.id).toBeLessThan(l.term.y1 - 100);
+        for (const pr of l.piers) expect(Math.abs(s.y - pr.y), `${a.id} clear of the pier corridor`).toBeGreaterThan(40);
+      }
+    }
+  });
+  it('each piece adds income, patience and satisfaction; the bigger the piece the more it gives', () => {
+    const base = derive({}, AIRPORTS[0]), some = derive({ plants: 2, fountain: 1, statue: 1, aquarium: 1 }, AIRPORTS[0]);
+    expect(some.perkMul).toBeGreaterThan(base.perkMul * 1.08); expect(some.patience).toBeGreaterThan(base.patience * 1.06); expect(some.decorHappy).toBeGreaterThan(8); expect(base.decorHappy).toBe(0);
+    expect(derive({ aquarium: 1 }, AIRPORTS[0]).perkMul).toBeGreaterThan(derive({ plants: 1 }, AIRPORTS[0]).perkMul);
+  });
+  it('passengers in a busy hall stay happier with decor, and the pieces can be bought only up to the room', () => {
+    const sat = (up: Record<string, number>) => { const w = mk(0, { desk: 1, lane: 1, gate: 1, taxiRate: 12, taxiSize: 10, ...up }); run(w, 900); return w.ap.sat; };
+    const room = decorRoom(AIRPORTS[0], 'plants'), all = { plants: room, fountain: decorRoom(AIRPORTS[0], 'fountain'), statue: decorRoom(AIRPORTS[0], 'statue'), aquarium: decorRoom(AIRPORTS[0], 'aquarium') };
+    expect(sat(all)).toBeGreaterThan(sat({}));
+    const g = new GameStore(mem()); g.save.coins = 1e12; g.save.airports.pinewood.pax = 99999;
+    for (let i = 0; i < room; i++) expect(g.buy('plants', true)).toBe(true);
+    expect(g.buy('plants', true)).toBe(false); expect(g.upLevel('plants')).toBe(room);
+  });
 });

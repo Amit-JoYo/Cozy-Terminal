@@ -1,4 +1,5 @@
 import { AirportDef, ShopDef, SHOPS } from './config';
+import { decorSpots, DecorSpot } from './decor';
 
 /** A parking stand hangs off one pier: `py` is that pier's centre line, `lane` and `outer` are how far the in/out taxi lanes lie from it. */
 export interface Stand { i: number; name: string; gx: number; top: boolean; transfer: boolean; py: number; lane: number; outer: number; intl?: boolean }
@@ -25,6 +26,8 @@ export interface Layout {
   claims: Pt[]; claimY: number; exitY: number;
   /** Wall-mounted flight boards: departures over the check-in hall, arrivals over the security zone. */
   boards: { dep: Rect; arr: Rect };
+  /** Decorations bought in the Decor tab (plants, fountains, statues, aquariums) and the spots they stand on. */
+  decor: DecorSpot[];
   secHead: Pt; lanes: Pt[]; priLane: Pt; secExit: number;
   shops: ShopSlot[];
   tables: number[];
@@ -105,6 +108,6 @@ export function buildLayout(def: AirportDef): Layout {
     road: { thru: 270, curb: 340 }, bays: Array.from({ length: Math.floor((y1 - 120 - 450) / 200) + 1 }, (_, i) => 450 + i * 200), doors: twin ? [520, 780, 1090, 1400, 1660] : [PC - 230, PC, PC + 230],
     pier: { x0: x1, x1: pierEnd, y0: Math.min(...pierYs) - 90, y1: Math.max(...pierYs) + 90 }, piers: pierYs.map(y => ({ y, x0: x1, x1: pierEnd })),
     desks, chkIsles, chkHead, kiosks, bags: bagYs.map(y => ({ x: BX, y })), bagIsles: [isle(BX, bagYs)], bagHead: { x: BX - 45, y: bagYs[0] }, bagVia, bagWest: { x: BX - 20, y: bagYs[0] - 70 }, claims: Array.from({ length: s.claims }, (_, k) => ({ x: 960 + k * 70, y: claimY })), claimY, exitY: y1 - 36, boards: { dep: { x0: 436, y0: y0 + 2, x1: 640, y1: y0 + 44 }, arr: { x0: 850, y0: y0 + 44, x1: 1100, y1: y0 + 108 } }, secHead, lanes, priLane, secExit: 1104,
-    shops, tables: pierYs.flatMap(y => [y - 175, y - 110, y + 110, y + 175]), stands, tw: { in: 410, out: 250, inX, outX, rx }, rail: { y: 70, stopX: 1030, walkX: 845 },
+    shops, decor: decorSpots(s.shopsPerRow, pierYs), tables: pierYs.flatMap(y => [y - 175, y - 110, y + 110, y + 175]), stands, tw: { in: 410, out: 250, inX, outX, rx }, rail: { y: 70, stopX: 1030, walkX: 845 },
   };
 }

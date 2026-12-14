@@ -1,6 +1,7 @@
+import { DECOR, decorRoom } from './decor';
 export type Station = 'check' | 'sec' | 'shop' | 'gate';
-export type Tab = 'Check-in' | 'Security' | 'Shops' | 'Gates' | 'Aircraft' | 'Arrivals';
-export const TABS: Tab[] = ['Check-in', 'Security', 'Shops', 'Gates', 'Aircraft', 'Arrivals'];
+export type Tab = 'Check-in' | 'Security' | 'Shops' | 'Gates' | 'Aircraft' | 'Arrivals' | 'Decor';
+export const TABS: Tab[] = ['Check-in', 'Security', 'Shops', 'Gates', 'Aircraft', 'Arrivals', 'Decor'];
 export type Chan = 'taxi' | 'van' | 'bus' | 'train' | 'xfer';
 /** Arrival channels: how passengers reach the terminal. every = seconds between arrivals at level 0, min/max = party size. */
 export const CHANNELS: Record<Chan, { name: string; every: number; min: number; max: number }> = {
@@ -140,11 +141,13 @@ export const UPGRADES: UpgradeDef[] = [
   QUICK('Arrivals', 'claimQuick', 'Express Belt', 1200, 'gate', { req: 'claim' }),
   U('Arrivals', 'claimFees', 'Claim Fees', 'Charge a little more per collected bag', 700, 1.7, 6, 'coin', { st: 'gate', inc: .15, req: 'claim' }),
   U('Arrivals', 'ads', 'Marketing Campaign', '+10% passenger arrivals from every channel', 500, 1.8, 5, 'star', { st: 'check', unlock: 2 }),
+  ...DECOR.map(d => U('Decor', d.id, d.name, d.eff, d.base, d.g, 0, d.icon, { unlock: d.unlock, inc: 0, args: { n: Math.round(d.income * 1000) / 10 } })),
 ];
 export const upgradeById = (id: string) => UPGRADES.find(u => u.id === id)!;
 
 export function maxLevel(u: UpgradeDef, def: AirportDef): number {
   if (u.max > 0) return u.max;
+  if (u.tab === 'Decor') return decorRoom(def, u.id);
   const s = def.slots;
   return u.id === 'desk' ? s.desks - 1 : u.id === 'kiosk' ? s.kiosks : u.id === 'bag' ? s.bags : u.id === 'claim' ? s.claims : u.id === 'lane' ? s.lanes - 1 : u.id === 'intlGate' ? s.intl : s.gates - s.intl - 1;
 }

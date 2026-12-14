@@ -6,12 +6,13 @@ import { clamp, fmtShort } from '../sim/util';
 import { P, bridgeEnd, rotPt } from '../sim/planes';
 import { CLAIM_SPOTS, PLANE_SCALE } from '../sim/stats';
 import { arrivalRows, departureRows } from '../sim/boards';
-import { SS, trainTex, bridgeCabTex, bagTex, claimTex, deskTex, gseTex, kioskTex, laneTex, ensurePeopleAtlas, glowTex, PEOPLE_TEX, personFrame, shopTex, vehicleTex } from './sprites';
+import { decorById } from '../sim/decor';
+import { SS, trainTex, bridgeCabTex, bagTex, claimTex, decorTex, deskTex, gseTex, kioskTex, laneTex, ensurePeopleAtlas, glowTex, PEOPLE_TEX, personFrame, shopTex, vehicleTex } from './sprites';
 import { getLang, isRtl, t } from '../i18n';
 
 export interface Hot { x: number; y: number; w: number; h: number; tab: string }
 const C = (h: string) => parseInt(h.slice(1), 16);
-const PRICE_TAB: Record<string, string> = { desk: 'Check-in', kiosk: 'Check-in', bag: 'Check-in', claim: 'Arrivals', lane: 'Security', priority: 'Security', gate: 'Gates', transfer: 'Arrivals', van: 'Arrivals', bus: 'Arrivals', train: 'Arrivals' };
+const PRICE_TAB: Record<string, string> = { desk: 'Check-in', kiosk: 'Check-in', bag: 'Check-in', claim: 'Arrivals', plants: 'Decor', fountain: 'Decor', statue: 'Decor', aquarium: 'Decor', lane: 'Security', priority: 'Security', gate: 'Gates', transfer: 'Arrivals', van: 'Arrivals', bus: 'Arrivals', train: 'Arrivals' };
 const BOARD_COL: Record<string, string> = { BOARDING: '#7fe08a', 'GATE CLOSING': '#ffb347', DEPARTED: '#8fa3b0', SCHEDULED: '#e9e0c0', LANDING: '#7fd1e0', LANDED: '#7fe08a', ARRIVED: '#8fa3b0', CONNECTING: '#c9a6ff' };
 const HEBREW = /[\u0590-\u05FF]/;
 /** Hebrew text is isolated as a right-to-left run, so numbers, Latin names and punctuation line up properly inside the (left-to-right) Phaser canvas. */
@@ -93,7 +94,7 @@ export class Renderer {
     const inV = (o: { x: number; y: number }) => o.x > view.x - 90 && o.x < view.x + view.w + 90 && o.y > view.y - 90 && o.y < view.y + view.h + 90;
     for (const g of [this.gSt, this.gGate, this.gMob, this.gTop]) g.clear();
     this.hot = []; this.mid = zoom < .55; this.far = zoom < .35;
-    this.stations(t, k); this.gates(k); this.trainsDraw(k); this.boards(view);
+    this.stations(t, k); this.decorDraw(t, k); this.gates(k); this.trainsDraw(k); this.boards(view);
     for (const v of w.vehicles) if (inV(v)) this.vehicle(v);
     const pat = w.st.patience, seen = new Set<number>();
     for (const p of w.pax) if (inV(p)) { this.pax(p, pat); seen.add(p.id); }
@@ -130,6 +131,21 @@ export class Renderer {
       this.sp.put('nl' + i, tex, wl.x, wl.y, { depth: 21, blend: add, tint: 0xff3b30, alpha: base, scale: 26 / 64 });
       this.sp.put('nr' + i, tex, wr.x, wr.y, { depth: 21, blend: add, tint: 0x30e070, alpha: base, scale: 26 / 64 });
       if (blink) this.sp.put('ns' + i, tex, tl.x, tl.y, { depth: 21, blend: add, tint: 0xffffff, alpha: base, scale: 36 / 64 });
+    });
+  }
+
+  /** Bought decorations stand on their spots; the next free spot of each type shows a build marker once it is unlocked. */
+  private decorDraw(tm: number, k: number) {
+    const { world: w } = this.store, g = this.gSt, shown = new Set<string>();
+    w.lay.decor.forEach((s, i) => {
+      const d = decorById(s.id)!, owned = this.store.upLevel(s.id);
+      if (s.n < owned) {
+        const tex = decorTex(this.scene, s.id);
+        this.sp.put('dc' + i, tex, s.x, s.y, { depth: 1.3 });
+        if (s.id === 'fountain') { const ph = (tm * .8 + i * .37) % 1; g.lineStyle(1.5, 0xffffff, .55 * (1 - ph)); g.strokeCircle(s.x, s.y, 5 + ph * 14); }
+      } else if (s.n === owned && !shown.has(s.id) && w.level >= (this.store.upgradeState(s.id).u.unlock ?? 0)) {
+        shown.add(s.id); this.ghost('gdc' + s.id, s.x - 22, s.y - 22, 44, 44, t(d.name), this.price(s.id), s.id, k);
+      }
     });
   }
 

@@ -30,6 +30,10 @@ export function artSpec(key: string): ArtSpec | null {
   switch (key) {
     case 'st_desk': return { names: ['desk'], fit: [2, 2, 18, 36] };
     case 'st_bag': return { names: ['bagdrop'], fit: [2, 2, 18, 36] };
+    case 'dc_plants': return { names: ['decor_plants', 'plants'], fit: [0, 0, 30, 30] };
+    case 'dc_fountain': return { names: ['decor_fountain', 'fountain'], fit: [0, 0, 54, 54] };
+    case 'dc_statue': return { names: ['decor_statue', 'statue'], fit: [0, 0, 32, 32] };
+    case 'dc_aquarium': return { names: ['decor_aquarium', 'aquarium'], fit: [0, 0, 60, 28] };
     case 'st_claim': return { names: ['claim'], fit: [2, 2, 28, 98] };
     case 'st_kioskfalse': return { names: ['kiosk'], fit: [3, 3, 18, 26] };
     case 'st_kiosktrue': return { names: ['kiosk_on', 'kiosk'], fit: [3, 3, 18, 26] };
