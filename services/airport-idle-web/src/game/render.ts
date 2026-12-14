@@ -241,7 +241,8 @@ export class Renderer {
       const d = sl.def, by = sl.by, x = sl.x - 40, sp = w.shops.find(z => z.def === d);
       if (!sp) { this.ghost('gs' + d.id, x, by, 80, 64, t(d.name), this.price(d.id), d.id, k); continue; }
       this.sp.put('s' + d.id, shopTex(this.scene, d.id, d.col, sl.top), x - 3, by - 3, { origin: 0, depth: 1.2 });
-      this.labels.put('sn' + d.id, t(d.name).toUpperCase(), sl.x, sl.top ? by + 22 : by + 46, { size: 9, color: d.col });
+      const ny = sl.top ? by + 76 : by - 15, nm = this.labels.put('sn' + d.id, t(d.name).toUpperCase(), sl.x, ny, { size: 8, color: '#ffffff' });   // a small sign in front of the shop, not over its picture
+      this.fillRR(g, sl.x - nm.width / 2 - 5, ny - 7, nm.width + 10, 14, 4, '#26323b', .9);
       this.staff(g, sl.x + 22, sl.top ? by + 36 : by + 28, sl.top ? Math.PI : 0);
       const sv = sp.srv[0]; if (sv.cur) { g.fillStyle(0x2e8b57, 1); g.fillRect(x + 6, sl.top ? by + 68 : by - 8, 68 * (1 - sv.t / sv.dur), 3); }
     }
