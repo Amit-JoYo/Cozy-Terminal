@@ -1,10 +1,15 @@
 import { clamp, dist, wrapA } from './util';
 import type { Layout, Pt, Stand } from './layout';
+import { angleOf, arcPts, ringPt, sideOf } from './ring';
 import type { Path, PathPt, Plane } from './types';
 import type { PlaneKind } from './stats';
 
 /* Stand geometry is defined for a top-side stand and point-mirrored around the pier centre line for bottom stands. */
-export const P = (_l: Layout, g: Stand, dx: number, dy: number): Pt => { const s = g.top ? 1 : -1; return { x: g.gx + s * dx, y: g.py + s * dy }; };
+/** A point in a stand's own frame (see Stand): dx along the pier, dy away from the aircraft. */
+export const P = (_l: Layout, g: Stand, dx: number, dy: number): Pt => {
+  const c = Math.abs(Math.cos(g.ang)) < 1e-9 ? 0 : Math.cos(g.ang), s = Math.abs(Math.sin(g.ang)) < 1e-9 ? 0 : Math.sin(g.ang);
+  return { x: g.ox + dx * c - dy * s, y: g.oy + dx * s + dy * c };
+};
 const sc = (g: Stand) => (g as { scale?: number }).scale ?? 1;
 const HOLD_MAX = 4, GHOST_T = 5;
 /** Y of a point `d` away from the pier centre line, on the side where this stand's aircraft park. */
@@ -91,18 +96,36 @@ export function stepPlanes(planes: Plane[], dt: number) {
 }
 /** Land on the runway, vacate by the high-speed exit, taxi in and park nose-in at the stand. */
 export const inboundPath = (l: Layout, g: Stand): PathPt[] => {
-  const ti = yAt(g, g.lane), R = l.tw.rx, PC = l.PC;
-  const pts: PathPt[] = [{ x: R, y: -320, a: 1 }, { x: R, y: 170, v: 430, a: 0 }, { x: R, y: 620, v: 320 }, { x: R - 80, y: PC, v: 150 }, { x: l.tw.inX, y: PC, v: 160 },
-    { x: l.tw.inX, y: ti, v: 240 }, { x: g.gx, y: ti, v: 240 }, Object.assign(standC(l, g), { v: 60 })];
+  const ti = yAt(g, g.lane), R = l.tw.rx, PC = l.PC, r = l.ring;
+  const pts: PathPt[] = r
+    ? [{ x: R, y: -320, a: 1 }, { x: R, y: 170, v: 430, a: 0 }, { x: R, y: 620, v: 320 }, { x: R - 110, y: 740, v: 150 }, { x: R - 110, y: r.cy - 100, v: 220 }, { x: R - 170, y: r.cy, v: 200 },
+      ...arcPts(r, r.Rt, 0, angleOf(r, g), 240), Object.assign(standC(l, g), { v: 60 })]
+    : [{ x: R, y: -320, a: 1 }, { x: R, y: 170, v: 430, a: 0 }, { x: R, y: 620, v: 320 }, { x: R - 80, y: PC, v: 150 }, { x: l.tw.inX, y: PC, v: 160 },
+      { x: l.tw.inX, y: ti, v: 240 }, { x: g.gx, y: ti, v: 240 }, Object.assign(standC(l, g), { v: 60 })];
   return smooth(pts.filter((p, i) => !i || dist(p, pts[i - 1]) > 1));
 };
 /** A tug pushes the aircraft tail-first onto the outer taxiway. Stands whose outer lane is the shared inner one just back onto that lane. */
-export const pushbackPath = (l: Layout, g: Stand): PathPt[] =>
-  g.outer === g.lane
+export const pushbackPath = (l: Layout, g: Stand): PathPt[] => {
+  const r = l.ring;
+  if (r) {
+    const th = angleOf(r, g), d = sideOf(r, g);
+    return smooth([standC(l, g), Object.assign(P(l, g, 0, -350), { v: 50 }), { ...ringPt(r, r.Rm + 450, th + d * 40 / (r.Rm + 450)), v: 50 }, { ...ringPt(r, r.Ro, th + d * 70 / r.Ro), v: 40 }]);
+  }
+  return g.outer === g.lane
     ? smooth([standC(l, g), { x: g.gx, y: yAt(g, g.lane - 10), v: 50 }, { x: g.gx - 70, y: yAt(g, g.lane), v: 40 }])
     : smooth([standC(l, g), { x: g.gx, y: yAt(g, 350), v: 50 }, { x: g.gx - 40, y: yAt(g, 450), v: 50 }, { x: g.gx - 70, y: yAt(g, g.outer), v: 40 }]);
+};
 export const outboundPath = (l: Layout, g: Stand): PathPt[] => {
-  const R = l.tw.rx, to = yAt(g, g.outer);
+  const R = l.tw.rx, r = l.ring;
+  if (r) {
+    // along the departure lane to its end, round the hub's north or south end, then take off away from the hook (north stands run south, south stands run north)
+    const d = sideOf(r, g), th = angleOf(r, g), e = ringPt(r, r.Ro, d * r.thEnd), y = d < 0 ? r.yN : r.yS, hx = e.x - 200;
+    const tail: PathPt[] = d < 0
+      ? [{ x: R, y: y + 40, v: 80 }, { x: R, y: 1000, v: 560, a: 0 }, { x: R, y: l.H + 450, v: 660, a: 1 }]
+      : [{ x: R, y: y - 40, v: 80 }, { x: R, y: l.H - 1000, v: 560, a: 0 }, { x: R, y: -450, v: 660, a: 1 }];
+    return smooth([...arcPts(r, r.Ro, th + d * 70 / r.Ro, d * r.thEnd, 240), { x: hx, y: e.y, v: 200 }, { x: hx, y, v: 200 }, { x: R - 60, y, v: 90 }, ...tail]);
+  }
+  const to = yAt(g, g.outer);
   return smooth([{ x: g.gx - 70, y: to }, { x: l.tw.outX, y: to, v: 240 }, { x: l.tw.outX, y: 150, v: 240 }, { x: R - 50, y: 105, v: 90 }, { x: R, y: 150, v: 80 },
     { x: R, y: 1000, v: 560, a: 0 }, { x: R, y: l.H + 450, v: 660, a: 1 }]);
 };

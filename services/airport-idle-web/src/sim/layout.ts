@@ -1,9 +1,11 @@
 import { AirportDef, ShopDef, SHOPS } from './config';
 import { decorSpots, DecorSpot } from './decor';
 import { pierCount } from './plans';
+import { makeRing, makeRingStands, Ring } from './ring';
 
 /** A parking stand hangs off one pier: `py` is that pier's centre line, `lane` and `outer` are how far the in/out taxi lanes lie from it. */
-export interface Stand { i: number; name: string; gx: number; top: boolean; transfer: boolean; py: number; lane: number; outer: number; intl?: boolean }
+/** ox, oy and ang give the stand's frame: x runs along the pier, y away from the aircraft (so the aircraft parks at negative y). Straight piers use angle 0 for the north side and PI for the south side; a round concourse turns every stand to face outwards. */
+export interface Stand { i: number; name: string; gx: number; top: boolean; transfer: boolean; py: number; lane: number; outer: number; intl?: boolean; ox: number; oy: number; ang: number }
 export interface ShopSlot { def: ShopDef; x: number; fy: number; by: number; top: boolean }
 export interface Pt { x: number; y: number }
 export interface Rect { x0: number; y0: number; x1: number; y1: number }
@@ -34,6 +36,8 @@ export interface Layout {
   tables: number[];
   rail: { y: number; stopX: number; walkX: number };
   stands: Stand[];
+  /** Set for the round and curved plans: the hub the stands sit on. */
+  ring?: Ring;
   tw: { in: number; out: number; inX: number; outX: number; rx: number };
 }
 
@@ -42,10 +46,10 @@ function makeStands(gates: number, intl: number, x1: number, piers: number, pc: 
   const out: Stand[] = [], count: number[] = Array(piers).fill(0), per = 2 * piers;
   for (let i = 0; i <= gates; i++) {
     const transfer = i === gates, isIntl = !transfer && i >= gates - intl, iname = 'I' + (i - (gates - intl) + 1);
-    if (piers === 1) { out.push({ i, name: transfer ? 'A1' : isIntl ? iname : 'B' + (i + 1), gx: x1 + 160 + Math.floor(i / 2) * 240, top: i % 2 === 0, transfer, py: pc, lane: 340, outer: 500, intl: isIntl }); continue; }
+    if (piers === 1) { out.push({ i, name: transfer ? 'A1' : isIntl ? iname : 'B' + (i + 1), gx: x1 + 160 + Math.floor(i / 2) * 240, top: i % 2 === 0, transfer, py: pc, lane: 340, outer: 500, intl: isIntl, ox: x1 + 160 + Math.floor(i / 2) * 240, oy: pc, ang: i % 2 === 0 ? 0 : Math.PI }); continue; }
     const pier = (i % per) >> 1, top = i % 2 === 0, n = ++count[pier];
     const inner = top ? pier > 0 : pier < piers - 1;
-    out.push({ i, intl: isIntl, name: transfer ? 'A1' : isIntl ? iname : 'BCD'[pier] + n, gx: x1 + 160 + Math.floor(i / per) * 240, top, transfer, py: 750 + 680 * pier, lane: 340, outer: inner ? 340 : 500 });
+    out.push({ i, intl: isIntl, name: transfer ? 'A1' : isIntl ? iname : 'BCD'[pier] + n, gx: x1 + 160 + Math.floor(i / per) * 240, top, transfer, py: 750 + 680 * pier, lane: 340, outer: inner ? 340 : 500, ox: x1 + 160 + Math.floor(i / per) * 240, oy: 750 + 680 * pier, ang: top ? 0 : Math.PI });
   }
   return out;
 }
@@ -89,15 +93,16 @@ function hall(s: AirportDef['slots'], split: boolean, y0: number, y1: number, of
 
 /** All coordinates of an airport, generated from its slot counts and floor plan. Everything is a pure function of the definition. */
 export function buildLayout(def: AirportDef): Layout {
-  const s = def.slots, np = pierCount(def), multi = np > 1, split = def.halls === 'split', y0 = 330, off = multi ? 240 : 170;
+  const s = def.slots, np = pierCount(def), round = def.plan === 'ring' || def.plan === 'arc', multi = np > 1 || round, split = def.halls === 'split', y0 = 330, off = multi ? 240 : 170;
+  const plazaW = s.shopsPerRow * 90 + 20, x1 = 1110 + plazaW;
+  const ring = round ? makeRing(s.gates + 1, def.hub ?? 0, def.plan === 'ring', x1) : undefined;
   // a bigger hall (more desks, bag counters, lanes) simply gets a taller terminal: the smallest one in which everything fits
-  let y1 = multi ? 1170 + 680 * (np - 1) : 1170, h = hall(s, split, y0, y1, off);
+  let y1 = ring ? 2 * ring.cy - y0 : multi ? 1170 + 680 * (np - 1) : 1170, h = hall(s, split, y0, y1, off);
   if (!multi) while (!h.fits && y1 < 3600) { y1 += 2; h = hall(s, split, y0, y1, off); }
   const H = y1 + 330, PC = (y0 + y1) / 2, nDoors = Math.round((y1 - y0) / 300);
-  const plazaW = s.shopsPerRow * 90 + 20, x1 = 1110 + plazaW;
-  const stands = makeStands(s.gates, s.intl, x1, np, PC);
-  const lastGx = Math.max(...stands.map(t => t.gx)), pierEnd = lastGx + 210;
-  const inX = pierEnd + 110, outX = inX + 160, rx = outX + 160;
+  const stands: Stand[] = ring ? makeRingStands(s.gates, s.intl, ring) : makeStands(s.gates, s.intl, x1, np, PC);
+  const lastGx = Math.max(...stands.map(t => t.gx)), pierEnd = ring ? ring.cx - ring.Rm : lastGx + 210;
+  const inX = ring ? ring.cx + ring.Ro + 90 : pierEnd + 110, outX = inX + (ring ? 60 : 160), rx = outX + 160;
   const pierYs = [...new Set(stands.map(t => t.py))];
   const { desks, chkIsles, chkHead, kiosks, lanes, priLane, secHead, bagYs, bagVia, claimY } = h;
   const shops: ShopSlot[] = SHOPS.filter(d => d.slot < s.shopsPerRow)
@@ -105,7 +110,7 @@ export function buildLayout(def: AirportDef): Layout {
   return {
     W: rx + 120, H, PC, term: { x0: 420, x1, y0, y1 }, zone: { chk: 820, sec: 1110 },
     road: { thru: 270, curb: 340 }, bays: Array.from({ length: Math.floor((y1 - 120 - 450) / 200) + 1 }, (_, i) => 450 + i * 200), doors: multi ? Array.from({ length: nDoors }, (_, i) => Math.round(y0 + 190 + i * (y1 - y0 - 380) / (nDoors - 1))) : [PC - 230, PC, PC + 230],
-    pier: { x0: x1, x1: pierEnd, y0: Math.min(...pierYs) - 90, y1: Math.max(...pierYs) + 90 }, piers: pierYs.map(y => ({ y, x0: x1, x1: pierEnd })),
+    pier: ring ? { x0: x1, x1: ring.cx + ring.Ro, y0: ring.cy - ring.Ro, y1: ring.cy + ring.Ro } : { x0: x1, x1: pierEnd, y0: Math.min(...pierYs) - 90, y1: Math.max(...pierYs) + 90 }, piers: pierYs.map(y => ({ y, x0: x1, x1: pierEnd })), ring,
     desks, chkIsles, chkHead, kiosks, bags: bagYs.map(y => ({ x: BX, y })), bagIsles: [isle(BX, bagYs)], bagHead: { x: BX - 45, y: bagYs[0] }, bagVia, bagWest: { x: BX - 20, y: bagYs[0] - 70 }, claims: Array.from({ length: s.claims }, (_, k) => ({ x: 960 + k * 70, y: claimY })), claimY, exitY: y1 - 36, boards: { dep: { x0: 436, y0: y0 + 2, x1: 640, y1: y0 + 44 }, arr: { x0: 850, y0: y0 + 44, x1: 1100, y1: y0 + 108 } }, secHead, lanes, priLane, secExit: 1104,
     shops, decor: decorSpots(s.shopsPerRow, pierYs), tables: pierYs.flatMap(y => [y - 175, y - 110, y + 110, y + 175]), stands, tw: { in: 410, out: 250, inX, outX, rx }, rail: { y: 70, stopX: 1030, walkX: 845 },
   };

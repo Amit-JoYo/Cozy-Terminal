@@ -4,6 +4,7 @@ import { derive, lv, Stats, termLevel, BAG_CHANCE, CLAIM_SPOTS, SHOP_CHANCE } fr
 import { clamp, dist, intIn, Rng, rndIn } from './util';
 import type { ActiveEvent, AirportSave, EventKind, Train, DayReport, Floater, Gate, Party, Pax, Plane, Pool, PoolKind, SfxName, Srv, Vehicle } from './types';
 import { gqSlot, hallSlot, stepPlanes } from './planes';
+import { ringFromGate, ringToHall } from './ring';
 import { runArrival, runGates } from './flights';
 import { t } from '../i18n';
 
@@ -120,7 +121,7 @@ export class World {
     const ts = lay.stands.find(s => s.transfer);
     if (lv(ap.up, 'transfer') > 0 && !this.arrival && ts) this.arrival = this.mkGate(ts, 20);
   }
-  private mkGate(s: Pick<Gate, 'i' | 'name' | 'gx' | 'top' | 'transfer' | 'py' | 'lane' | 'outer' | 'intl'>, t: number): Gate {
+  private mkGate(s: Pick<Gate, 'i' | 'name' | 'gx' | 'top' | 'transfer' | 'py' | 'lane' | 'outer' | 'intl' | 'ox' | 'oy' | 'ang'>, t: number): Gate {
     return { ...s, hall: [], gq: [], cab: [], coming: 0, state: 'away', t, plane: null, br: 0, called: 0, seated: 0, cap: 12, order: [], call: 0, scanning: null, scan: 0, n: 0, emit: 0, party: null, kind: 'narrow', scale: 1, walking: 0, flight: null, outbound: null, arrived: 0 };
   }
 
@@ -217,14 +218,16 @@ export class World {
     const { lay } = this, n = (g: Gate) => g.hall.length + g.gq.length + g.coming;
     const g = this.gates.reduce((a, b) => n(a) <= n(b) ? a : b);
     p.gate = g; g.coming++;
-    const pts: Pt[] = p.x < lay.pier.x0 ? [{ x: lay.pier.x0 + 10, y: g.py + p.j }] : [];
-    pts.push({ x: g.gx + (g.top ? -40 : 40), y: g.py + p.j });
+    const pts: Pt[] = lay.ring ? ringToHall(lay, g, p.j) : p.x < lay.pier.x0 ? [{ x: lay.pier.x0 + 10, y: g.py + p.j }] : [];
+    if (!lay.ring) pts.push({ x: g.gx + (g.top ? -40 : 40), y: g.py + p.j });
     this.walk(p, pts, q => { g.coming--; g.hall.push(q); q.st = 'hall'; });
   }
+  /** Where a gate's passengers enter the terminal: along the pier, or round the rim of a hub and down its spoke. */
+  private pierWalk(g: Gate): Pt[] { return this.lay.ring ? ringFromGate(this.lay, g) : [{ x: this.lay.pier.x0 + 6, y: g.py }]; }
   /** Passengers who end their trip here walk from the pier into the baggage claim. */
   claimRoute(g: Gate): Pt[] {
     const { lay } = this;
-    return [{ x: lay.pier.x0 + 6, y: g.py }, { x: lay.zone.sec + 22, y: g.py }, { x: lay.zone.sec + 22, y: lay.claimY }, { x: lay.zone.sec - 14, y: lay.claimY }];
+    return [...this.pierWalk(g), { x: lay.zone.sec + 22, y: g.py }, { x: lay.zone.sec + 22, y: lay.claimY }, { x: lay.zone.sec - 14, y: lay.claimY }];
   }
   joinClaim = (p: Pax) => { if (this.claim) this.enqueue(p, this.claim); else this.joinSec(p); };
   /** Arriving passengers with no baggage claim: out through the claim hall's corridor and the arrivals door. */
@@ -242,7 +245,7 @@ export class World {
   /** Connecting passengers walk back from the pier to the shared security line: they do not skip screening. */
   transferRoute(g: Gate): Pt[] {
     const { lay } = this, y = lay.priLane.y - 40;
-    return [{ x: lay.pier.x0 + 6, y: g.py }, { x: lay.zone.sec + 22, y: g.py }, { x: lay.zone.sec + 22, y }, { x: lay.secHead.x + 10, y }];
+    return [...this.pierWalk(g), { x: lay.zone.sec + 22, y: g.py }, { x: lay.zone.sec + 22, y }, { x: lay.secHead.x + 10, y }];
   }
   private leave(p: Pax) {
     const { lay } = this, dy = lay.doors.reduce((a, b) => Math.abs(b - p.y) < Math.abs(a - p.y) ? b : a);

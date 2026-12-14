@@ -21,8 +21,10 @@ export interface AirportDef {
   unlockCost: number; requires: { airport: string; level: number } | null;
   slots: Slots; incomeMul: number; costMul: number; demand: number; groupMul: number; noArr?: Chan[];
   paxPerLevel: number; events: EventRates; palette: Palette; shopBoost?: number;
-  /** Floor plan: one straight pier, or two parallel piers (B and C). */
-  plan?: 'linear' | 'twin' | 'comb';
+  /** Floor plan: one straight pier, two or three parallel piers, a round hub (ring) or a curved concourse (arc). */
+  plan?: 'linear' | 'twin' | 'comb' | 'ring' | 'arc';
+  /** Smallest radius of a round concourse; it grows when the gates need more room. */
+  hub?: number;
   /** Check-in and security as one block, or split into two islands around a shared queue. */
   halls?: 'single' | 'split';
 }
@@ -43,11 +45,11 @@ export const AIRPORTS: AirportDef[] = [
   { id: 'sunport', idx: 3, region: 'Middle East, the Gulf', geo: { x: 653, y: 181 }, biome: 'sand', name: 'Sunport Grand Hub', tagline: 'The big one: a sun-soaked mega hub that never sleeps.',
     challenge: 'Constant rush hours with all of the above. Only the best terminals thrive.', unlockCost: 1000000, requires: { airport: 'summit', level: 5 },
     slots: { desks: 8, kiosks: 4, lanes: 6, gates: 11, shopsPerRow: 5, bags: 4, claims: 2, intl: 3 }, incomeMul: 50, costMul: 50, demand: 2.2, groupMul: 1.5, paxPerLevel: 180,
-    events: { storm: 1.2, rush: 2, strike: 1.2 }, plan: 'linear', halls: 'split', palette: { grass: '#e6dcb5', grass2: '#dccf9f', paving: '#b2aca3', plaza: '#f6e6c8', floor: '#f2ece0' } },
+    events: { storm: 1.2, rush: 2, strike: 1.2 }, plan: 'ring', hub: 560, halls: 'split', palette: { grass: '#e6dcb5', grass2: '#dccf9f', paving: '#b2aca3', plaza: '#f6e6c8', floor: '#f2ece0' } },
   { id: 'lagoon', idx: 4, region: 'Caribbean islands', geo: { x: 286, y: 200 }, biome: 'tropic', name: 'Lagoon Island Resort', tagline: 'Palm trees, turquoise water and holiday-makers with full wallets.',
     challenge: 'Tropical storms hit often, but travellers spend much more in the shops.', unlockCost: 28000, requires: { airport: 'pinewood', level: 7 },
     slots: { desks: 4, kiosks: 4, lanes: 3, gates: 6, shopsPerRow: 5, bags: 2, claims: 1, intl: 1 }, incomeMul: 8, costMul: 8, demand: 1.3, groupMul: 1.4, noArr: ['train'], paxPerLevel: 100, shopBoost: 1.6,
-    events: { storm: 2, rush: 1.5, strike: .3 }, plan: 'linear', halls: 'split', palette: { grass: '#bfe0a6', grass2: '#aad592', paving: '#b5bcc0', plaza: '#fbeed2', floor: '#f3f0e4' } },
+    events: { storm: 2, rush: 1.5, strike: .3 }, plan: 'arc', hub: 380, halls: 'split', palette: { grass: '#bfe0a6', grass2: '#aad592', paving: '#b5bcc0', plaza: '#fbeed2', floor: '#f3f0e4' } },
   { id: 'frostgate', idx: 5, region: 'Iceland, the far north', geo: { x: 442, y: 72 }, biome: 'snow', name: 'Frostgate Arctic', tagline: 'A tiny airfield at the top of the world where the wind never sleeps.',
     challenge: 'Blizzards close the runway all the time. Build a big buffer before it hits.', unlockCost: 350000, requires: { airport: 'harbor', level: 8 },
     slots: { desks: 4, kiosks: 2, lanes: 4, gates: 6, shopsPerRow: 3, bags: 2, claims: 1, intl: 0 }, incomeMul: 24, costMul: 24, demand: 1.4, groupMul: 1, noArr: ['bus'], paxPerLevel: 130,

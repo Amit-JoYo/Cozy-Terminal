@@ -247,7 +247,7 @@ export class Renderer {
     const { world: w } = this.store, l = w.lay, gg = this.gGate, r0 = rotPt(l, g), docked = g.plane && !g.plane.moving;
     const e0 = P(l, g, 46, -132), e1 = bridgeEnd(l, g), f = docked ? g.br : 0, e = { x: e0.x + (e1.x - e0.x) * f, y: e0.y + (e1.y - e0.y) * f };
     if (docked && open) {
-      const rot = g.top ? 0 : Math.PI, sk = g.scale, cy = -(120 + 70 * sk), a = P(l, g, -26 * sk, cy - 42), id = 'e' + g.name;
+      const rot = g.ang, sk = g.scale, cy = -(120 + 70 * sk), a = P(l, g, -26 * sk, cy - 42), id = 'e' + g.name;
       this.sp.put(id + 'l', gseTex(this.scene, 'loader'), a.x, a.y, { rot: rot + .5, depth: 4.1 });
       for (let q = 0; q < 3; q++) { const c = P(l, g, -(48 + q * 20) * sk, cy - 72); this.sp.put(id + 'c' + q, gseTex(this.scene, 'cart'), c.x, c.y, { rot, depth: 4.1 }); }
       const fu = P(l, g, 84 * sk, cy - 6); this.sp.put(id + 'f', gseTex(this.scene, 'fuel'), fu.x, fu.y, { rot, depth: 4.1 });
@@ -263,17 +263,17 @@ export class Renderer {
     l.stands.filter(s => !s.transfer).forEach((s, i) => {
       const g = w.gates[i];
       if (!g) {
-        const y0 = s.top ? s.py - 310 : s.py + 90, h0 = P(l, s, -122, -88), h1 = P(l, s, 70, -8);
-        this.gSt.fillStyle(0x504632, .16); this.gSt.fillRect(Math.min(h0.x, h1.x), Math.min(h0.y, h1.y), Math.abs(h1.x - h0.x), Math.abs(h1.y - h0.y));
+        const gc = P(l, s, 0, -200);
+        this.gSt.fillStyle(0x504632, .16); this.gSt.fillPoints([P(l, s, -122, -88), P(l, s, 70, -88), P(l, s, 70, -8), P(l, s, -122, -8)], true);
         const locked = i !== w.gates.length, noCustoms = s.intl && !w.st.customs;
-        this.ghost('gg' + i, s.gx - 100, y0 + 60, 200, 100, locked ? t('Gate {name} (locked)', { name: s.name }) : t(s.intl ? 'International gate {name}' : 'Gate {name}', { name: s.name }), locked ? t('open earlier gates first') : noCustoms ? t('needs International Terminal') : this.price(s.intl ? 'intlGate' : 'gate'), 'gate', k);
+        this.ghost('gg' + i, gc.x - 100, gc.y - 50, 200, 100, locked ? t('Gate {name} (locked)', { name: s.name }) : t(s.intl ? 'International gate {name}' : 'Gate {name}', { name: s.name }), locked ? t('open earlier gates first') : noCustoms ? t('needs International Terminal') : this.price(s.intl ? 'intlGate' : 'gate'), 'gate', k);
         return;
       }
       this.stand(g, g.state === 'boarding');
       const lp = P(l, g, -50, -102); this.pill('gp' + i, lp.x, lp.y, this.mid ? g.name : `${g.name} · ${stateTxt(g)}`, g.i === this.store.cabSel ? '#1F7A8C' : '#263544', k);
     });
-    const ts = l.stands.find(s => s.transfer)!, a = w.arrival;
-    if (!a) { this.ghost('gtr', ts.gx - 100, (ts.top ? ts.py - 310 : ts.py + 90) + 60, 200, 100, t('A1 · Transfer Hub'), this.price('transfer'), 'transfer', k); return; }
+    const ts = l.stands.find(s => s.transfer)!, tc = P(l, ts, 0, -200), a = w.arrival;
+    if (!a) { this.ghost('gtr', tc.x - 100, tc.y - 50, 200, 100, t('A1 · Transfer Hub'), this.price('transfer'), 'transfer', k); return; }
     this.stand(a, a.state === 'deplane');
     const lp = P(l, a, -50, -102); this.pill('gpa', lp.x, lp.y, this.mid ? 'A1' : `A1 · ${stateTxt(a)}`, '#6a4c93', k);
   }

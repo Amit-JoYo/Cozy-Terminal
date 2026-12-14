@@ -1,6 +1,7 @@
 import type { AirportDef } from '../sim/config';
 import type { Layout } from '../sim/layout';
 import { hallSlot, P, rotPt, yAt } from '../sim/planes';
+import { ringTaxiways } from '../sim/ring';
 import type { PlaneKind } from '../sim/stats';
 import { getArt } from './art';
 import { isRtl, t } from '../i18n';
@@ -23,6 +24,21 @@ function sign(g: Ctx, x: number, y: number, t: string) {
 function line(g: Ctx, pts: number[][], w: number, col: string, dash: number[] = []) {
   g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash(dash);
   g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); g.setLineDash([]);
+}
+/** The round concourse: a ring (or just the arc the stands use) round a garden, with the spoke that joins it to the terminal. */
+function hubShell(g: Ctx, l: Layout, floor: string) {
+  const r = l.ring!, a0 = r.full ? 0 : -(r.thMax + .3), a1 = r.full ? Math.PI * 2 : r.thMax + .3, ro = r.Rm + 90, ri = r.Rm - 90;
+  const band = (dx: number, dy: number, grow: number) => { g.beginPath(); g.arc(r.cx + dx, r.cy + dy, ro + grow, a0, a1); g.arc(r.cx + dx, r.cy + dy, ri - grow, a1, a0, true); g.closePath(); };
+  const sx0 = l.pier.x0 - 4, sx1 = r.cx + r.Rm, sw = 60;
+  g.fillStyle = 'rgba(0,0,0,.14)'; band(6, 8, 0); g.fill(); g.fillRect(sx0 + 4, r.cy - sw + 8, sx1 - sx0, sw * 2);
+  if (r.full) { g.fillStyle = floor; g.beginPath(); g.arc(r.cx, r.cy, ri - 6, 0, 7); g.fill(); g.fillStyle = '#cfe0c2'; g.beginPath(); g.arc(r.cx, r.cy, ri - 26, 0, 7); g.fill(); line(g, Array.from({ length: 49 }, (_, k) => [r.cx + (ri - 70) * Math.cos(k / 48 * 6.2832), r.cy + (ri - 70) * Math.sin(k / 48 * 6.2832)]), 8, '#e9e1c8'); for (let k = 0; k < 9; k++) tree(g, r.cx + (ri - 130) * Math.cos(k * .698 + .3), r.cy + (ri - 130) * Math.sin(k * .698 + .3), 16, false); }
+  if (!r.full) { g.fillStyle = '#7ec4d2'; g.beginPath(); g.arc(r.cx, r.cy, ri - 18, 0, 7); g.fill(); g.fillStyle = '#9ad7e0'; g.beginPath(); g.arc(r.cx, r.cy, ri - 52, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2; for (const k of [.45, .7]) { g.beginPath(); g.arc(r.cx, r.cy, (ri - 18) * k, .3, 2.2); g.stroke(); } }
+  g.fillStyle = '#dfe9e6'; band(0, 0, 0); g.fill();
+  g.strokeStyle = 'rgba(150,204,220,.95)'; g.lineWidth = 6; g.beginPath(); g.arc(r.cx, r.cy, ro, a0, a1); g.stroke(); g.lineWidth = 4; g.beginPath(); g.arc(r.cx, r.cy, ri, a0, a1); g.stroke();
+  g.fillStyle = '#dfe9e6'; g.fillRect(sx0, r.cy - sw, sx1 - sx0, sw * 2);
+  g.strokeStyle = 'rgba(150,204,220,.95)'; g.lineWidth = 5; g.beginPath(); g.moveTo(sx0, r.cy - sw); g.lineTo(sx1, r.cy - sw); g.moveTo(sx0, r.cy + sw); g.lineTo(sx1, r.cy + sw); g.stroke();
+  g.fillStyle = '#c9dbd6'; g.fillRect(sx0, r.cy - 12, sx1 - sx0, 24);
+  for (const y of [r.cy - 9, r.cy + 3]) { g.fillStyle = '#9fb3ae'; g.fillRect(sx0 + 100, y, sx1 - sx0 - 200, 6); }
 }
 function tree(g: Ctx, x: number, y: number, r: number, light: boolean) {
   g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); g.arc(x + 4, y + 5, r, 0, 7); g.fill();
@@ -132,14 +148,23 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
   g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1;
   for (let x = ax0; x < ax1; x += 40) { g.beginPath(); g.moveTo(x, 190); g.lineTo(x, H - 190); g.stroke(); }
   for (let y = 190; y < H - 190; y += 40) { g.beginPath(); g.moveTo(ax0, y); g.lineTo(ax1, y); g.stroke(); }
-  const T = tw, inY = [...new Set(l.stands.map(s => yAt(s, s.lane)))].sort((a, b) => a - b), outY = [...new Set(l.stands.map(s => yAt(s, s.outer)))].sort((a, b) => a - b);
-  const taxi: number[][][] = [
+  const T = tw, rg = l.ring, inY = [...new Set(l.stands.map(s => yAt(s, s.lane)))].sort((a, b) => a - b), outY = [...new Set(l.stands.map(s => yAt(s, s.outer)))].sort((a, b) => a - b);
+  const taxi: number[][][] = rg ? Object.values(ringTaxiways(l)).map(pts => pts.map(p => [p.x, p.y])) : [
     ...outY.map(y => [[ax0 + 40, y], [T.outX, y]]), ...inY.filter(y => !outY.includes(y)).map(y => [[ax0 + 80, y], [T.inX, y]]),
     [[T.inX, Math.min(inY[0], PC)], [T.inX, Math.max(inY[inY.length - 1], PC)]],
     [[T.outX, outY[outY.length - 1]], [T.outX, 150], [T.outX + 110, 105], [T.rx, 150]], [[T.rx, 620], [T.rx - 80, PC], [T.inX, PC]],
   ];
   for (const pts of taxi) { line(g, pts, 66, '#646c73'); line(g, pts, 60, '#717980'); }
   for (const s of l.stands) {
+    if (rg) {
+      g.save(); g.translate(s.ox, s.oy); g.rotate(s.ang);
+      g.fillStyle = '#b9c0c4'; g.fillRect(-105, -310, 210, 220);
+      g.strokeStyle = '#c8472f'; g.lineWidth = 2; g.setLineDash([10, 6]); g.strokeRect(-102, -307, 204, 214); g.setLineDash([]);
+      line(g, [[0, -340], [0, -118]], 2.5, '#e8c65a'); line(g, [[-10, -116], [10, -116]], 4, '#e8c65a');
+      g.restore();
+      const n = P(l, s, -70, -280); txt(g, s.name, n.x, n.y + 8, 'rgba(255,255,255,.85)', 22, 'center', 900);
+      continue;
+    }
     const sy = s.top ? s.py - 310 : s.py + 90;
     g.fillStyle = '#b9c0c4'; g.fillRect(s.gx - 115, sy, 230, 220);
     g.strokeStyle = '#c8472f'; g.lineWidth = 2; g.setLineDash([10, 6]); g.strokeRect(s.gx - 112, sy + 3, 224, 214); g.setLineDash([]);
@@ -203,7 +228,8 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
   }
 
   // piers with holdrooms
-  for (const pr of l.piers) {
+  if (rg) hubShell(g, l, pal.floor);
+  else for (const pr of l.piers) {
     const pw = pr.x1 - (term.x1 - 4), y0 = pr.y - 90;
     g.fillStyle = 'rgba(0,0,0,.14)'; rr(g, term.x1 + 4, y0 + 8, pw, 180, 60); g.fill();
     g.fillStyle = '#dfe9e6'; rr(g, term.x1 - 4, y0, pw, 180, [0, 60, 60, 0]); g.fill();
@@ -211,6 +237,13 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
     g.fillStyle = '#c9dbd6'; g.fillRect(term.x1, pr.y - 12, pr.x1 - term.x1 - 40, 24);
     for (const y of [pr.y - 9, pr.y + 3]) { g.fillStyle = '#9fb3ae'; g.fillRect(term.x1 + 100, y, pr.x1 - term.x1 - 210, 6); }
   }  for (const s of l.stands) {
+    if (rg) {
+      g.save(); g.translate(s.ox, s.oy); g.rotate(s.ang);
+      for (let r = 0; r < 3; r++) { g.fillStyle = '#c6d4d0'; rr(g, -118, -79 + r * 16, 125, 10, 4); g.fill(); }
+      g.fillStyle = '#1F7A8C'; rr(g, 43, -59, 14, 18, 3); g.fill();
+      g.fillStyle = '#7f8c93'; g.beginPath(); g.arc(60, -98, 10, 0, 7); g.fill();
+      g.restore(); continue;
+    }
     for (let r = 0; r < 3; r++) {
       const a = hallSlot(l, s, r * 10), b = hallSlot(l, s, r * 10 + 9);
       g.fillStyle = '#c6d4d0'; rr(g, Math.min(a.x, b.x) - 6, a.y - 5, Math.abs(b.x - a.x) + 12, 10, 4); g.fill();

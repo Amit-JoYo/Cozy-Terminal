@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AIRPORTS, CHAN_IDS, UPGRADES, maxLevel, upCost, upgradesFor } from '../src/sim/config';
 import { PLANE_SCALE, derive, planeKind } from '../src/sim/stats';
-import { doorPt, standC } from '../src/sim/planes';
+import { doorPt, inboundPath, outboundPath, standC } from '../src/sim/planes';
+import { ringToHall } from '../src/sim/ring';
 import { World } from '../src/sim/world';
 import type { Hooks } from '../src/sim/world';
 import { freshAirport } from '../src/state/save';
@@ -72,16 +73,18 @@ describe('floor plans', () => {
       expect(departed, a.id).toBeGreaterThan(a.slots.gates);
     }
   }, 120000);
-  it('a busy twin-pier airport never gridlocks on the shared taxi lane', () => {
-    const a = AIRPORTS.find(x => x.id === 'dragon')!;
-    const up = { gate: a.slots.gates - 1, sched: 4, desk: 7, lane: 6, kiosk: 4, taxiRate: 20, taxiSize: 20, van: 1, vanRate: 20, vanSize: 20, bus: 1, busRate: 20, busSize: 20, rows: 7, speedc: 30, scan: 30, board: 30, chkQuick: 30, secQuick: 30, boardQuick: 30 };
-    for (const seed of [6, 7, 8]) {   // seed 6 used to leave two aircraft nose to nose for ever
-      const w = mk(a.idx, up, seed); let departed = 0, last = 0, t = 0;
-      w.hooks = { ...w.hooks, track(m: string) { if (m === 'flight') { departed++; last = t; } } };
-      for (; t < 3000; t += .05) { w.step(.05); expect(t - last, `seed ${seed} stalled at ${Math.round(t)}s`).toBeLessThan(400); }
-      expect(departed, `seed ${seed}`).toBeGreaterThan(200);
+  it('a busy comb or hub airport never gridlocks on the shared taxi lanes', () => {
+    for (const id of ['dragon', 'sunport', 'lagoon']) {
+      const a = AIRPORTS.find(x => x.id === id)!;
+      const up = { gate: a.slots.gates - 1, sched: 4, desk: Math.min(7, a.slots.desks - 1), lane: Math.min(6, a.slots.lanes - 1), kiosk: Math.min(4, a.slots.kiosks), taxiRate: 20, taxiSize: 20, van: 1, vanRate: 20, vanSize: 20, bus: 1, busRate: 20, busSize: 20, rows: 7, speedc: 30, scan: 30, board: 30, chkQuick: 30, secQuick: 30, boardQuick: 30 };
+      for (const seed of id === 'dragon' ? [6, 7, 8] : [6, 7]) {   // seed 6 used to leave two aircraft nose to nose for ever
+        const w = mk(a.idx, up, seed); let departed = 0, last = 0, t = 0;
+        w.hooks = { ...w.hooks, track(m: string) { if (m === 'flight') { departed++; last = t; } } };
+        for (; t < 3000; t += .05) { w.step(.05); expect(t - last, `${id} seed ${seed} stalled at ${Math.round(t)}s`).toBeLessThan(400); }
+        expect(departed, `${id} seed ${seed}`).toBeGreaterThan(id === 'lagoon' ? 100 : 200);
+      }
     }
-  }, 120000);
+  }, 300000);
 
   it('airports with several piers name their gates B, C and D and share the lanes between the piers', () => {
     const multi = AIRPORTS.filter(a => pierCount(a) > 1); expect(multi.length).toBeGreaterThan(1);
@@ -92,6 +95,38 @@ describe('floor plans', () => {
       expect(l.stands.some(s => s.outer === s.lane)).toBe(true); expect(l.H).toBeGreaterThan(2000);
     }
     expect(Math.max(...AIRPORTS.map(a => pierCount(a)))).toBe(3);
+  });
+  it('on a round plan passengers only walk on the spoke and the rim, never across the apron', () => {
+    for (const id of ['sunport', 'lagoon']) {
+      const a = AIRPORTS.find(x => x.id === id)!, w = mk(a.idx, { gate: a.slots.gates - 1, desk: 3, lane: 2, kiosk: 2, taxiRate: 12, taxiSize: 5, claim: 1, transfer: 1, xferRate: 15, xferSize: 10 }), l = w.lay, r = l.ring!;
+      let seen = 0, bad = '';
+      run(w, 900, () => {
+        for (const p of w.pax) {
+          if (p.x < l.term.x1 + 4) continue;
+          seen++;
+          const d = Math.hypot(p.x - r.cx, p.y - r.cy), onSpoke = Math.abs(p.y - r.cy) < 70 && p.x <= r.cx + r.Rm + 20, onRim = d > r.Rm - 100 && d < r.Rm + 200;   // the rim, its holdrooms and the jet bridges
+          if (!onSpoke && !onRim && !bad) bad = `${id} passenger at ${Math.round(p.x)},${Math.round(p.y)} is ${Math.round(d)} from the hub centre`;
+        }
+      });
+      expect(seen, id).toBeGreaterThan(20); expect(bad).toBe('');
+    }
+  }, 120000);
+  it('round plans put every stand on the rim facing outwards, and the walks and taxi paths reach it', () => {
+    const round = AIRPORTS.filter(a => a.plan === 'ring' || a.plan === 'arc'); expect(round.map(a => a.id)).toEqual(['sunport', 'lagoon']);
+    for (const a of round) {
+      const w = mk(a.idx, { gate: a.slots.gates - 1 }), l = w.lay, r = l.ring!; expect(r, a.id).toBeTruthy();
+      expect(new Set(l.stands.map(s => s.name)).size, a.id).toBe(l.stands.length);
+      for (const s of l.stands) {
+        expect(Math.abs(Math.hypot(s.ox - r.cx, s.oy - r.cy) - r.Rm), `${a.id} ${s.name} on the rim`).toBeLessThan(1);
+        const c = standC(l, s); expect(Math.hypot(c.x - r.cx, c.y - r.cy), `${a.id} ${s.name} aircraft outside the rim`).toBeCloseTo(r.Rm + 190, 0);
+        const inb = inboundPath(l, s), last = inb[inb.length - 1]; expect(Math.hypot(last.x - c.x, last.y - c.y), `${a.id} ${s.name} parks at the stand`).toBeLessThan(1);
+        const out = outboundPath(l, s); expect(out[out.length - 1].y, `${a.id} ${s.name} leaves the map`).toSatisfy((y: number) => y < -400 || y > l.H + 400);
+        const g = w.gates.find(x => x.name === s.name) ?? w.gates[0], walk = ringToHall(l, g, 0), end = walk[walk.length - 1];
+        expect(Math.hypot(end.x - g.ox, end.y - g.oy), `${a.id} ${s.name} holdroom near the stand`).toBeLessThan(150);
+      }
+      for (let i = 0; i < l.stands.length; i++) for (let k = i + 1; k < l.stands.length; k++) { const p = standC(l, l.stands[i]), q = standC(l, l.stands[k]); expect(Math.hypot(p.x - q.x, p.y - q.y), `${a.id} aircraft ${i} and ${k} apart`).toBeGreaterThan(235); }
+      expect(l.W, a.id).toBeLessThanOrEqual(4096);
+    }
   });
 });
 
