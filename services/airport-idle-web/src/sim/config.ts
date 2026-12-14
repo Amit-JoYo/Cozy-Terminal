@@ -20,6 +20,8 @@ export interface AirportDef {
   unlockCost: number; requires: { airport: string; level: number } | null;
   slots: Slots; incomeMul: number; costMul: number; demand: number; groupMul: number; noArr?: Chan[];
   paxPerLevel: number; events: EventRates; palette: Palette; shopBoost?: number;
+  /** Floor plan: one straight pier, or two parallel piers (B and C). */
+  plan?: 'linear' | 'twin';
 }
 
 export const AIRPORTS: AirportDef[] = [
@@ -30,7 +32,7 @@ export const AIRPORTS: AirportDef[] = [
   { id: 'harbor', idx: 1, region: 'North America, Atlantic coast', geo: { x: 294, y: 139 }, biome: 'temperate', name: 'Harbor City International', tagline: 'A busy coastal gateway with sea views.',
     challenge: 'Sea storms close the runway for a short while: keep passengers calm.', unlockCost: 6500, requires: { airport: 'pinewood', level: 5 },
     slots: { desks: 6, kiosks: 4, lanes: 4, gates: 8, shopsPerRow: 4 }, incomeMul: 4, costMul: 4, demand: 1.5, groupMul: 1.2, paxPerLevel: 110,
-    events: { storm: 1.6, rush: 0.8, strike: 0.4 }, palette: { grass: '#d6e3c2', grass2: '#c2d7d0', paving: '#a2adb6', plaza: '#eee4d6', floor: '#e5edf2' } },
+    events: { storm: 1.6, rush: 0.8, strike: 0.4 }, plan: 'twin', palette: { grass: '#d6e3c2', grass2: '#c2d7d0', paving: '#a2adb6', plaza: '#eee4d6', floor: '#e5edf2' } },
   { id: 'summit', idx: 2, region: 'Europe, the Alps', geo: { x: 522, y: 122 }, biome: 'snow', name: 'Summit Alpine', tagline: 'Ski season never ends. Big tour groups, tight schedules.',
     challenge: 'Tour buses arrive with huge groups and staff breaks are common.', unlockCost: 120000, requires: { airport: 'harbor', level: 5 },
     slots: { desks: 6, kiosks: 3, lanes: 7, gates: 5, shopsPerRow: 5 }, incomeMul: 14, costMul: 14, demand: 1.8, groupMul: 1.7, paxPerLevel: 140,

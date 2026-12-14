@@ -1,6 +1,6 @@
 import type { AirportDef } from '../sim/config';
 import type { Layout } from '../sim/layout';
-import { hallSlot, my, P, rotPt } from '../sim/planes';
+import { hallSlot, P, rotPt, yAt } from '../sim/planes';
 import type { PlaneKind } from '../sim/stats';
 import { getArt } from './art';
 import { isRtl, t } from '../i18n';
@@ -102,15 +102,15 @@ function decor(g: Ctx, biome: AirportDef['biome'], x: number, y: number, r: numb
 }
 /** Paints the whole static world for one airport. Everything that does not move lives in this one texture. */
 export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
-  const { W, H, PC, term, zone, pier, tw } = l, pal = def.palette, cv = mk(W, H), g = cv.getContext('2d')!;
+  const { W, H, PC, term, zone, tw } = l, pal = def.palette, cv = mk(W, H), g = cv.getContext('2d')!;
   let seed = 11 + def.idx * 7; const srand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   g.fillStyle = pal.grass; g.fillRect(0, 0, W, H);
   for (let i = 0; i < Math.round(W / 3); i++) { g.fillStyle = srand() < .5 ? pal.grass2 : pal.grass; g.beginPath(); g.ellipse(srand() * W, srand() * H, 6 + srand() * 18, 3 + srand() * 8, 0, 0, 7); g.fill(); }
 
   // landside: parking, road, curb
-  g.fillStyle = '#8e959b'; rr(g, 20, 110, 190, 1300, 10); g.fill();
+  g.fillStyle = '#8e959b'; rr(g, 20, 110, 190, H - 200, 10); g.fill();
   g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.5;
-  for (let y = 130; y < 1390; y += 26) for (const x of [30, 130]) {
+  for (let y = 130; y < H - 110; y += 26) for (const x of [30, 130]) {
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + 70, y); g.stroke();
     if (srand() < .62) { g.fillStyle = ['#c8472f', '#3d405b', '#2f6f8f', '#e8e8e2', '#6b8e5a', '#8c8c8c'][Math.floor(srand() * 6)]; rr(g, x + 12, y + 4, 44, 18, 4); g.fill(); g.fillStyle = 'rgba(28,40,50,.6)'; g.fillRect(x + 18, y + 6, 8, 14); }
   }
@@ -119,8 +119,8 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
   line(g, [[305, 0], [305, H]], 2, '#e8e4d4', [16, 14]);
   g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 2;
   for (const by of l.bays) { g.strokeRect(316, by - 60, 56, 120); txt(g, t('DROP-OFF'), 344, by + 74, 'rgba(255,255,255,.6)', 9); }
-  for (const cy of [250, 1250]) for (let x = 236; x < 376; x += 14) { g.fillStyle = '#e9e6da'; g.fillRect(x, cy - 16, 8, 32); }
-  g.fillStyle = '#ddd5c2'; g.fillRect(382, 220, 38, 1060); g.fillStyle = 'rgba(31,122,140,.22)'; g.fillRect(368, 330, 52, 840);
+  for (const cy of [250, H - 250]) for (let x = 236; x < 376; x += 14) { g.fillStyle = '#e9e6da'; g.fillRect(x, cy - 16, 8, 32); }
+  g.fillStyle = '#ddd5c2'; g.fillRect(382, 220, 38, H - 440); g.fillStyle = 'rgba(31,122,140,.22)'; g.fillRect(368, term.y0, 52, term.y1 - term.y0);
   g.fillStyle = '#8e959b'; rr(g, 450, 150, 360, 130, 10); g.fill(); txt(g, t('CAR RENTAL'), 630, 140, '#5b6a73', 12, 'center', 800);
   for (let x = 470; x < 790; x += 32) { g.fillStyle = ['#f4f4f0', '#3d405b', '#c8472f'][Math.floor(srand() * 3)]; rr(g, x, 175, 20, 38, 4); g.fill(); rr(g, x, 220, 20, 38, 4); g.fill(); }
   g.fillStyle = '#7b838b'; rr(g, 880, 160, 460, 110, 12); g.fill(); txt(g, t('BUS & SHUTTLE STATION'), 1110, 150, '#5b6a73', 12, 'center', 800);
@@ -128,47 +128,47 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
 
   // airside pavement, taxiways, stands
   const ax0 = term.x1, ax1 = tw.inX + 70;
-  g.fillStyle = pal.paving; g.fillRect(ax0, 190, ax1 - ax0, 1120);
+  g.fillStyle = pal.paving; g.fillRect(ax0, 190, ax1 - ax0, H - 380);
   g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1;
-  for (let x = ax0; x < ax1; x += 40) { g.beginPath(); g.moveTo(x, 190); g.lineTo(x, 1310); g.stroke(); }
-  for (let y = 190; y < 1310; y += 40) { g.beginPath(); g.moveTo(ax0, y); g.lineTo(ax1, y); g.stroke(); }
-  const T = tw, taxi = [
-    [[ax0 + 40, 250], [T.outX, 250]], [[ax0 + 40, 1250], [T.outX, 1250]],
-    [[ax0 + 80, 410], [T.inX, 410], [T.inX, 1090], [ax0 + 80, 1090]],
-    [[T.outX, 1250], [T.outX, 150], [T.outX + 110, 105], [T.rx, 150]], [[T.rx, 620], [T.rx - 80, PC], [T.inX, PC]],
+  for (let x = ax0; x < ax1; x += 40) { g.beginPath(); g.moveTo(x, 190); g.lineTo(x, H - 190); g.stroke(); }
+  for (let y = 190; y < H - 190; y += 40) { g.beginPath(); g.moveTo(ax0, y); g.lineTo(ax1, y); g.stroke(); }
+  const T = tw, inY = [...new Set(l.stands.map(s => yAt(s, s.lane)))].sort((a, b) => a - b), outY = [...new Set(l.stands.map(s => yAt(s, s.outer)))].sort((a, b) => a - b);
+  const taxi: number[][][] = [
+    ...outY.map(y => [[ax0 + 40, y], [T.outX, y]]), ...inY.filter(y => !outY.includes(y)).map(y => [[ax0 + 80, y], [T.inX, y]]),
+    [[T.inX, Math.min(inY[0], PC)], [T.inX, Math.max(inY[inY.length - 1], PC)]],
+    [[T.outX, outY[outY.length - 1]], [T.outX, 150], [T.outX + 110, 105], [T.rx, 150]], [[T.rx, 620], [T.rx - 80, PC], [T.inX, PC]],
   ];
   for (const pts of taxi) { line(g, pts, 66, '#646c73'); line(g, pts, 60, '#717980'); }
   for (const s of l.stands) {
-    const sy = s.top ? 440 : 840;
+    const sy = s.top ? s.py - 310 : s.py + 90;
     g.fillStyle = '#b9c0c4'; g.fillRect(s.gx - 115, sy, 230, 220);
     g.strokeStyle = '#c8472f'; g.lineWidth = 2; g.setLineDash([10, 6]); g.strokeRect(s.gx - 112, sy + 3, 224, 214); g.setLineDash([]);
-    line(g, [[s.gx, my(l, s, 410)], [s.gx, my(l, s, 632)]], 2.5, '#e8c65a'); line(g, [[s.gx - 10, my(l, s, 634)], [s.gx + 10, my(l, s, 634)]], 4, '#e8c65a');
-    line(g, [[s.gx, my(l, s, 410)], [s.gx - 40, my(l, s, 300)], [s.gx - 70, my(l, s, 250)]], 2, 'rgba(232,198,90,.5)', [8, 8]);
-    txt(g, s.name, s.gx - 80, my(l, s, 470) + (s.top ? 8 : 4), 'rgba(255,255,255,.85)', 22, 'center', 900);
+    line(g, [[s.gx, yAt(s, 340)], [s.gx, yAt(s, 118)]], 2.5, '#e8c65a'); line(g, [[s.gx - 10, yAt(s, 116)], [s.gx + 10, yAt(s, 116)]], 4, '#e8c65a');
+    line(g, [[s.gx, yAt(s, 340)], [s.gx - 40, yAt(s, 450)], [s.gx - 70, yAt(s, 500)]], 2, 'rgba(232,198,90,.5)', [8, 8]);
+    txt(g, s.name, s.gx - 80, yAt(s, 280) + (s.top ? 8 : 4), 'rgba(255,255,255,.85)', 22, 'center', 900);
   }
   for (const pts of taxi) line(g, pts, 2.5, '#e8c65a');
-
   // runway 18/36
   const RX = T.rx;
-  g.fillStyle = '#3b4249'; g.fillRect(RX - 40, 30, 80, 1440);
-  line(g, [[RX - 34, 30], [RX - 34, 1470]], 2, '#e9e9e9'); line(g, [[RX + 34, 30], [RX + 34, 1470]], 2, '#e9e9e9'); line(g, [[RX, 150], [RX, 1350]], 3, '#eee', [30, 22]);
-  for (const ty of [44, 1412]) for (let k = 0; k < 8; k++) { g.fillStyle = '#e9e9e9'; g.fillRect(RX - 32 + k * 8.4, ty, 5, 44); }
+  g.fillStyle = '#3b4249'; g.fillRect(RX - 40, 30, 80, H - 60);
+  line(g, [[RX - 34, 30], [RX - 34, H - 30]], 2, '#e9e9e9'); line(g, [[RX + 34, 30], [RX + 34, H - 30]], 2, '#e9e9e9'); line(g, [[RX, 150], [RX, H - 150]], 3, '#eee', [30, 22]);
+  for (const ty of [44, H - 88]) for (let k = 0; k < 8; k++) { g.fillStyle = '#e9e9e9'; g.fillRect(RX - 32 + k * 8.4, ty, 5, 44); }
   txt(g, '18', RX, 124, '#e9e9e9', 22, 'center', 900);
-  g.save(); g.translate(RX, 1376); g.rotate(Math.PI); txt(g, '36', 0, 0, '#e9e9e9', 22, 'center', 900); g.restore();
-  for (const ty of [220, 290, 1210, 1280]) { g.fillStyle = '#e9e9e9'; g.fillRect(RX - 26, ty, 10, 36); g.fillRect(RX + 16, ty, 10, 36); }
-  g.fillStyle = '#f5c542'; for (let y = 40; y < 1470; y += 46) { g.beginPath(); g.arc(RX - 42, y, 2.2, 0, 7); g.fill(); g.beginPath(); g.arc(RX + 42, y, 2.2, 0, 7); g.fill(); }
-  g.save(); g.translate(RX + 75, 760); g.rotate(Math.PI / 2); txt(g, t('RUNWAY 18 / 36'), 0, 0, 'rgba(60,70,60,.45)', 26, 'center', 900); g.restore();
+  g.save(); g.translate(RX, H - 124); g.rotate(Math.PI); txt(g, '36', 0, 0, '#e9e9e9', 22, 'center', 900); g.restore();
+  for (const ty of [220, 290, H - 290, H - 220]) { g.fillStyle = '#e9e9e9'; g.fillRect(RX - 26, ty, 10, 36); g.fillRect(RX + 16, ty, 10, 36); }
+  g.fillStyle = '#f5c542'; for (let y = 40; y < H - 30; y += 46) { g.beginPath(); g.arc(RX - 42, y, 2.2, 0, 7); g.fill(); g.beginPath(); g.arc(RX + 42, y, 2.2, 0, 7); g.fill(); }
+  g.save(); g.translate(RX + 75, PC + 10); g.rotate(Math.PI / 2); txt(g, t('RUNWAY 18 / 36'), 0, 0, 'rgba(60,70,60,.45)', 26, 'center', 900); g.restore();
 
   // terminal building
-  g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(420, 336, term.x1 - 406, 848);
-  g.fillStyle = '#8f8572'; g.fillRect(412, 322, term.x1 - 404, 856);
+  g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(420, term.y0 + 6, term.x1 - 406, term.y1 - term.y0 + 8);
+  g.fillStyle = '#8f8572'; g.fillRect(412, term.y0 - 8, term.x1 - 404, term.y1 - term.y0 + 16);
   const zn = (x0: number, x1: number, col: string, ln: string) => {
     g.fillStyle = col; g.fillRect(x0, term.y0, x1 - x0, term.y1 - term.y0); g.strokeStyle = ln; g.lineWidth = 1;
     for (let x = x0; x <= x1; x += 40) { g.beginPath(); g.moveTo(x, term.y0); g.lineTo(x, term.y1); g.stroke(); }
     for (let y = term.y0; y <= term.y1; y += 40) { g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); }
   };
   zn(420, zone.chk, pal.floor, '#d4dcdf'); zn(zone.chk, zone.sec, '#e6e3d8', '#d6d2c4'); zn(zone.sec, term.x1, pal.plaza, '#e5d9bb');
-  g.fillStyle = '#8f8572'; g.fillRect(zone.chk - 3, term.y0, 6, 120); g.fillRect(zone.chk - 3, 1050, 6, 120);
+  g.fillStyle = '#8f8572'; g.fillRect(zone.chk - 3, term.y0, 6, 120); g.fillRect(zone.chk - 3, term.y1 - 120, 6, 120);
   g.fillStyle = 'rgba(150,204,220,.85)';
   const gaps = [l.priY, ...l.laneY];
   for (let i = 0; i <= gaps.length; i++) { const y0 = i ? gaps[i - 1] + 28 : term.y0, y1 = i < gaps.length ? gaps[i] - 4 : term.y1; g.fillRect(zone.sec - 3, y0, 6, y1 - y0); }
@@ -177,22 +177,23 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
   const d0 = l.deskY[0] - 40, d1 = l.deskY[l.deskY.length - 1] + 40;
   g.fillStyle = '#9aa5ab'; rr(g, l.chkX + 22, d0, 12, d1 - d0, 4); g.fill(); g.fillStyle = '#c9d1d6'; rr(g, l.chkX + 4, d0, 16, d1 - d0, 4); g.fill();
   snakeTape(g, l.chkHead, 8, 16, 8); snakeTape(g, l.secHead, 8, 15, 14);
-  for (const ty of [PC - 175, PC - 110, PC + 110, PC + 175]) for (let x = 1160; x < term.x1 - 10; x += 58) {
+  for (const ty of l.tables) for (let x = 1160; x < term.x1 - 10; x += 58) {
     g.fillStyle = '#d8c9a8'; g.beginPath(); g.arc(x, ty, 11, 0, 7); g.fill();
     g.fillStyle = '#b9a47c'; for (const a of [0, 1.57, 3.14, 4.71]) { g.beginPath(); g.arc(x + Math.cos(a) * 16, ty + Math.sin(a) * 16, 4, 0, 7); g.fill(); }
   }
-  for (const [x, y] of [[440, 350], [440, 1150], [800, 350], [800, 1150], [1130, 700], [1130, 800], [term.x1 - 15, 520], [term.x1 - 15, 980]]) {
+  for (const [x, y] of [[440, term.y0 + 20], [440, term.y1 - 20], [800, term.y0 + 20], [800, term.y1 - 20], [1130, PC - 50], [1130, PC + 50], [term.x1 - 15, PC - 230], [term.x1 - 15, PC + 230]]) {
     g.fillStyle = '#b8977a'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.fillStyle = '#5f9a55'; g.beginPath(); g.arc(x, y - 3, 8, 0, 7); g.fill();
   }
 
-  // pier with holdrooms
-  const pw = pier.x1 - (term.x1 - 4);
-  g.fillStyle = 'rgba(0,0,0,.14)'; rr(g, term.x1 + 4, pier.y0 + 8, pw, 180, 60); g.fill();
-  g.fillStyle = '#dfe9e6'; rr(g, term.x1 - 4, pier.y0, pw, 180, [0, 60, 60, 0]); g.fill();
-  g.strokeStyle = 'rgba(150,204,220,.95)'; g.lineWidth = 6; rr(g, term.x1 - 4, pier.y0, pw, 180, [0, 60, 60, 0]); g.stroke();
-  g.fillStyle = '#c9dbd6'; g.fillRect(term.x1, PC - 12, pier.x1 - term.x1 - 40, 24);
-  for (const y of [PC - 9, PC + 3]) { g.fillStyle = '#9fb3ae'; g.fillRect(term.x1 + 100, y, pier.x1 - term.x1 - 210, 6); }
-  for (const s of l.stands) {
+  // piers with holdrooms
+  for (const pr of l.piers) {
+    const pw = pr.x1 - (term.x1 - 4), y0 = pr.y - 90;
+    g.fillStyle = 'rgba(0,0,0,.14)'; rr(g, term.x1 + 4, y0 + 8, pw, 180, 60); g.fill();
+    g.fillStyle = '#dfe9e6'; rr(g, term.x1 - 4, y0, pw, 180, [0, 60, 60, 0]); g.fill();
+    g.strokeStyle = 'rgba(150,204,220,.95)'; g.lineWidth = 6; rr(g, term.x1 - 4, y0, pw, 180, [0, 60, 60, 0]); g.stroke();
+    g.fillStyle = '#c9dbd6'; g.fillRect(term.x1, pr.y - 12, pr.x1 - term.x1 - 40, 24);
+    for (const y of [pr.y - 9, pr.y + 3]) { g.fillStyle = '#9fb3ae'; g.fillRect(term.x1 + 100, y, pr.x1 - term.x1 - 210, 6); }
+  }  for (const s of l.stands) {
     for (let r = 0; r < 3; r++) {
       const a = hallSlot(l, s, r * 10), b = hallSlot(l, s, r * 10 + 9);
       g.fillStyle = '#c6d4d0'; rr(g, Math.min(a.x, b.x) - 6, a.y - 5, Math.abs(b.x - a.x) + 12, 10, 4); g.fill();
@@ -214,17 +215,17 @@ export function paintBackground(def: AirportDef, l: Layout): HTMLCanvasElement {
     g.fillStyle = '#c8472f'; g.fillRect(8, ry - 18, 26, 4); g.fillStyle = '#e9e9e2'; for (let x = 238; x < 372; x += 14) g.fillRect(x, ry - 16, 6, 32);
   }
   // signs and decor
-  sign(g, 620, 336, t('CHECK-IN')); sign(g, 965, 336, t('SECURITY')); sign(g, 1110 + (term.x1 - 1110) / 2, PC - 230, t('SHOPS & DINING')); sign(g, term.x1 + 50, 625, t('GATES B1-B{n}  >>', { n: def.slots.gates }));
-  g.fillStyle = '#1F7A8C'; rr(g, 386, 700, 18, 100, 4); g.fill();
-  g.save(); g.translate(395, 750); g.rotate(-Math.PI / 2); txt(g, t('DEPARTURES'), 0, 4, '#fff', 11, 'center', 800); g.restore();
+  sign(g, 620, 336, t('CHECK-IN')); sign(g, 965, 336, t('SECURITY')); sign(g, 1110 + (term.x1 - 1110) / 2, PC - 230, t('SHOPS & DINING')); for (const [k, pr] of l.piers.entries()) { const n = l.stands.filter(s => !s.transfer && s.py === pr.y).length; sign(g, term.x1 + 50, pr.y - 125, k ? t('GATES C1-C{n}  >>', { n }) : t('GATES B1-B{n}  >>', { n })); }
+  g.fillStyle = '#1F7A8C'; rr(g, 386, PC - 50, 18, 100, 4); g.fill();
+  g.save(); g.translate(395, PC); g.rotate(-Math.PI / 2); txt(g, t('DEPARTURES'), 0, 4, '#fff', 11, 'center', 800); g.restore();
   const hx = term.x1 + 120;
-  g.fillStyle = '#7a8086'; g.fillRect(hx, 1350, 340, 120); g.fillStyle = '#8f969c'; g.fillRect(hx, 1350, 340, 18); txt(g, t('HANGAR'), hx + 170, 1420, '#e9ecee', 18, 'center', 900);
-  for (const x of [hx + 490, hx + 550, hx + 610]) { g.fillStyle = '#dfe3e6'; g.beginPath(); g.arc(x, 1410, 24, 0, 7); g.fill(); g.strokeStyle = '#a9b1b6'; g.lineWidth = 2; g.stroke(); }
-  g.fillStyle = '#8b949b'; g.beginPath(); g.arc(T.inX - 30, 1400, 26, 0, 7); g.fill(); g.fillStyle = '#7ab8c9'; g.beginPath(); g.arc(T.inX - 30, 1400, 16, 0, 7); g.fill();
-  txt(g, t('TOWER'), T.inX - 30, 1446, '#5b6a73', 11, 'center', 800); txt(g, t('PARKING'), 115, 1440, '#5b6a73', 13, 'center', 900);
+  g.fillStyle = '#7a8086'; g.fillRect(hx, H - 150, 340, 120); g.fillStyle = '#8f969c'; g.fillRect(hx, H - 150, 340, 18); txt(g, t('HANGAR'), hx + 170, H - 80, '#e9ecee', 18, 'center', 900);
+  for (const x of [hx + 490, hx + 550, hx + 610]) { g.fillStyle = '#dfe3e6'; g.beginPath(); g.arc(x, H - 90, 24, 0, 7); g.fill(); g.strokeStyle = '#a9b1b6'; g.lineWidth = 2; g.stroke(); }
+  g.fillStyle = '#8b949b'; g.beginPath(); g.arc(T.inX - 30, H - 100, 26, 0, 7); g.fill(); g.fillStyle = '#7ab8c9'; g.beginPath(); g.arc(T.inX - 30, H - 100, 16, 0, 7); g.fill();
+  txt(g, t('TOWER'), T.inX - 30, H - 54, '#5b6a73', 11, 'center', 800); txt(g, t('PARKING'), 115, H - 60, '#5b6a73', 13, 'center', 900);
   for (let i = 0; i < 70 + W / 60; i++) {
     const x = srand() * W, y = srand() * H;
-    if (Math.abs(y - l.rail.y) < 40 || (x > 200 && x < 420) || (x > 410 && x < term.x1 + 10 && y > 130 && y < 1190) || (x > term.x1 - 10 && x < T.rx + 80 && y > 20 && y < 1330) || (x < 215 && y > 100 && y < 1420)) continue;
+    if (Math.abs(y - l.rail.y) < 40 || (x > 200 && x < 420) || (x > 410 && x < term.x1 + 10 && y > 130 && y < term.y1 + 20) || (x > term.x1 - 10 && x < T.rx + 80 && y > 20 && y < H - 170) || (x < 215 && y > 100 && y < H - 80)) continue;
     decor(g, def.biome, x, y, 10 + srand() * 10, srand());
   }
   return cv;

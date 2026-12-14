@@ -108,7 +108,7 @@ export class World {
     const ts = lay.stands.find(s => s.transfer);
     if (lv(ap.up, 'transfer') > 0 && !this.arrival && ts) this.arrival = this.mkGate(ts, 20);
   }
-  private mkGate(s: Pick<Gate, 'i' | 'name' | 'gx' | 'top' | 'transfer'>, t: number): Gate {
+  private mkGate(s: Pick<Gate, 'i' | 'name' | 'gx' | 'top' | 'transfer' | 'py' | 'lane' | 'outer'>, t: number): Gate {
     return { ...s, hall: [], gq: [], cab: [], coming: 0, state: 'away', t, plane: null, br: 0, called: 0, seated: 0, cap: 12, order: [], call: 0, scanning: null, scan: 0, n: 0, emit: 0, party: null, kind: 'narrow', scale: 1, walking: 0 };
   }
 
@@ -136,7 +136,11 @@ export class World {
   }
   private enqueue(p: Pax, pl: Pool) { pl.q.push(p); p.pool = pl; p.qt = 0; p.st = 'q'; }
   private missed(p: Pax) { this.hooks.track('missed'); const ap = this.ap; ap.today.missed++; ap.sat = clamp(ap.sat - ap.sat * .08, 0, 100); this.floater(p.x, p.y - 10, '!', '#C8472F'); }
-  private pierExit = (p: Pax): Pt[] => p.x > this.lay.pier.x0 + 4 ? [{ x: p.x, y: this.lay.PC + p.j }, { x: this.lay.pier.x0 - 12, y: this.lay.PC + p.j }] : [];
+  private pierExit = (p: Pax): Pt[] => {
+    const { lay } = this; if (p.x <= lay.pier.x0 + 4) return [];
+    const py = lay.piers.reduce((a, b) => Math.abs(b.y - p.y) < Math.abs(a.y - p.y) ? b : a).y;
+    return [{ x: p.x, y: py + p.j }, { x: lay.pier.x0 - 12, y: py + p.j }];
+  };
 
   /* ----- routing: check-in -> security -> (shop) -> gate ----- */
   /** Each passenger picks the quickest check-in option right now (groups may split up rather than all queue at one place). */
@@ -189,14 +193,14 @@ export class World {
     const { lay } = this, n = (g: Gate) => g.hall.length + g.gq.length + g.coming;
     const g = this.gates.reduce((a, b) => n(a) <= n(b) ? a : b);
     p.gate = g; g.coming++;
-    const pts: Pt[] = p.x < lay.pier.x0 ? [{ x: lay.pier.x0 + 10, y: lay.PC + p.j }] : [];
-    pts.push({ x: g.gx + (g.top ? -40 : 40), y: lay.PC + p.j });
+    const pts: Pt[] = p.x < lay.pier.x0 ? [{ x: lay.pier.x0 + 10, y: g.py + p.j }] : [];
+    pts.push({ x: g.gx + (g.top ? -40 : 40), y: g.py + p.j });
     this.walk(p, pts, q => { g.coming--; g.hall.push(q); q.st = 'hall'; });
   }
   /** Connecting passengers walk back from the pier to the shared security line: they do not skip screening. */
-  transferRoute(): Pt[] {
+  transferRoute(g: Gate): Pt[] {
     const { lay } = this, y = lay.priY - 40;
-    return [{ x: lay.pier.x0 + 6, y: lay.PC }, { x: lay.zone.sec + 22, y: lay.PC }, { x: lay.zone.sec + 22, y }, { x: lay.secHead.x + 10, y }];
+    return [{ x: lay.pier.x0 + 6, y: g.py }, { x: lay.zone.sec + 22, y: g.py }, { x: lay.zone.sec + 22, y }, { x: lay.secHead.x + 10, y }];
   }
   private leave(p: Pax) {
     const { lay } = this, dy = lay.doors.reduce((a, b) => Math.abs(b - p.y) < Math.abs(a - p.y) ? b : a);

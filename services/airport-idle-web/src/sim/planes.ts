@@ -4,10 +4,11 @@ import type { Path, PathPt, Plane } from './types';
 import type { PlaneKind } from './stats';
 
 /* Stand geometry is defined for a top-side stand and point-mirrored around the pier centre line for bottom stands. */
-export const P = (l: Layout, g: Stand, dx: number, dy: number): Pt => { const s = g.top ? 1 : -1; return { x: g.gx + s * dx, y: l.PC + s * dy }; };
+export const P = (_l: Layout, g: Stand, dx: number, dy: number): Pt => { const s = g.top ? 1 : -1; return { x: g.gx + s * dx, y: g.py + s * dy }; };
 const sc = (g: Stand) => (g as { scale?: number }).scale ?? 1;
 const HOLD_MAX = 6, GHOST_T = 5;
-export const my = (l: Layout, g: Stand, y: number) => g.top ? y : l.H - y;
+/** Y of a point `d` away from the pier centre line, on the side where this stand's aircraft park. */
+export const yAt = (g: Stand, d: number) => g.top ? g.py - d : g.py + d;
 export const standC = (l: Layout, g: Stand) => P(l, g, 0, -(120 + 70 * sc(g)));   // aircraft centre, nose toward the pier
 /** Cabin door and bridge end move with the size of the parked aircraft: a bigger plane's nose reaches further toward the pier. */
 export const doorPt = (l: Layout, g: Stand) => { const s = sc(g); return P(l, g, 13 * s, -120 - 35 * s); };
@@ -89,15 +90,18 @@ export function stepPlanes(planes: Plane[], dt: number) {
 }
 /** Land on the runway, vacate by the high-speed exit, taxi in and park nose-in at the stand. */
 export const inboundPath = (l: Layout, g: Stand): PathPt[] => {
-  const ti = my(l, g, l.tw.in), R = l.tw.rx, PC = l.PC;
-  return smooth([{ x: R, y: -320, a: 1 }, { x: R, y: 170, v: 430, a: 0 }, { x: R, y: 620, v: 320 }, { x: R - 80, y: PC, v: 150 }, { x: l.tw.inX, y: PC, v: 160 },
-    { x: l.tw.inX, y: ti, v: 240 }, { x: g.gx, y: ti, v: 240 }, Object.assign(standC(l, g), { v: 60 })]);
+  const ti = yAt(g, g.lane), R = l.tw.rx, PC = l.PC;
+  const pts: PathPt[] = [{ x: R, y: -320, a: 1 }, { x: R, y: 170, v: 430, a: 0 }, { x: R, y: 620, v: 320 }, { x: R - 80, y: PC, v: 150 }, { x: l.tw.inX, y: PC, v: 160 },
+    { x: l.tw.inX, y: ti, v: 240 }, { x: g.gx, y: ti, v: 240 }, Object.assign(standC(l, g), { v: 60 })];
+  return smooth(pts.filter((p, i) => !i || dist(p, pts[i - 1]) > 1));
 };
-/** A tug pushes the aircraft tail-first onto the outer taxiway. */
+/** A tug pushes the aircraft tail-first onto the outer taxiway. Stands whose outer lane is the shared inner one just back onto that lane. */
 export const pushbackPath = (l: Layout, g: Stand): PathPt[] =>
-  smooth([standC(l, g), { x: g.gx, y: my(l, g, 400), v: 50 }, { x: g.gx - 40, y: my(l, g, 300), v: 50 }, { x: g.gx - 70, y: my(l, g, l.tw.out), v: 40 }]);
+  g.outer === g.lane
+    ? smooth([standC(l, g), { x: g.gx, y: yAt(g, g.lane - 10), v: 50 }, { x: g.gx - 70, y: yAt(g, g.lane), v: 40 }])
+    : smooth([standC(l, g), { x: g.gx, y: yAt(g, 350), v: 50 }, { x: g.gx - 40, y: yAt(g, 450), v: 50 }, { x: g.gx - 70, y: yAt(g, g.outer), v: 40 }]);
 export const outboundPath = (l: Layout, g: Stand): PathPt[] => {
-  const R = l.tw.rx, to = my(l, g, l.tw.out);
+  const R = l.tw.rx, to = yAt(g, g.outer);
   return smooth([{ x: g.gx - 70, y: to }, { x: l.tw.outX, y: to, v: 240 }, { x: l.tw.outX, y: 150, v: 240 }, { x: R - 50, y: 105, v: 90 }, { x: R, y: 150, v: 80 },
-    { x: R, y: 1000, v: 560, a: 0 }, { x: R, y: 1950, v: 660, a: 1 }]);
+    { x: R, y: 1000, v: 560, a: 0 }, { x: R, y: l.H + 450, v: 660, a: 1 }]);
 };

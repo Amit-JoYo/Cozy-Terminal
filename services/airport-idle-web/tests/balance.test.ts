@@ -57,6 +57,28 @@ describe('aircraft sizes', () => {
   });
 });
 
+describe('floor plans', () => {
+  it('every airport runs flights from every one of its stands', () => {
+    for (const [idx, a] of AIRPORTS.entries()) {
+      const flights = new Set<string>(); const w = mk(idx, { gate: a.slots.gates - 1, desk: 3, lane: 2, kiosk: 2, van: 1, bus: 1, vanRate: 8, busRate: 8, taxiRate: 12, taxiSize: 5 });
+      let departed = 0; w.hooks = { ...w.hooks, track(m: string) { if (m === 'flight') departed++; }, sfx() {} };
+      run(w, 1200, () => { for (const g of w.gates) if (g.state === 'boarding') flights.add(g.name); });
+      expect(w.gates.length, a.id).toBe(a.slots.gates);
+      expect(flights.size, `${a.id} boarded at ${[...flights]}`).toBe(a.slots.gates);
+      expect(departed, a.id).toBeGreaterThan(a.slots.gates);
+    }
+  }, 120000);
+  it('twin-pier airports name their gates B and C and share the lane between the piers', () => {
+    const twin = AIRPORTS.filter(a => a.plan === 'twin'); expect(twin.length).toBeGreaterThan(0);
+    for (const a of twin) {
+      const l = mk(a.idx, {}).lay; expect(new Set(l.piers.map(p => p.y)).size).toBe(2);
+      const names = l.stands.filter(s => !s.transfer).map(s => s.name[0]); expect(names).toContain('B'); expect(names).toContain('C');
+      for (const s of l.stands) expect(Number.isFinite(s.py + s.lane + s.outer), s.name).toBe(true);
+      expect(l.stands.some(s => s.outer === s.lane)).toBe(true); expect(l.H).toBeGreaterThan(2000);
+    }
+  });
+});
+
 describe('arrival channels', () => {
   it('start with taxis only and unlock the rest in order', () => {
     const base = derive({}, AIRPORTS[0]);

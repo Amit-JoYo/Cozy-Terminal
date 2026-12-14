@@ -44,7 +44,7 @@ export function pickHint(s: GameStore): Hint | null {
   const full = w.gates.find(g => g.hall.length >= 16);
   if (!has('hallFull') && full) return { id: 'hallFull', anchor: hallSlot(l, full, 5), dur: 9, text: t('Passengers are piling up at the gates. Open another gate or buy a larger aircraft.') };
   const slot = l.shops[0];
-  if (!has('shops') && w.shops.length === 0 && s.save.coins >= 500 && w.ap.pax >= 10) return { id: 'shops', anchor: { x: slot.x, y: slot.top ? 420 : 1080 }, dur: 0, done: x => x.world.shops.length > 0,
+  if (!has('shops') && w.shops.length === 0 && s.save.coins >= 500 && w.ap.pax >= 10) return { id: 'shops', anchor: { x: slot.x, y: slot.fy + (slot.top ? 8 : -8) }, dur: 0, done: x => x.world.shops.length > 0,
     text: t('Shops pay extra on top of the fees. About 45% of passengers stop to shop.') };
   if (!has('priority') && !w.pri && w.level >= 2 && canBuy(s, 'priority')) return { id: 'priority', anchor: { x: l.laneX + 52, y: l.priY }, dur: 9, text: t('Priority Lane: about 15% of passengers use a fast lane that pays a premium fee.') };
   const ts = l.stands.find(x => x.transfer)!;

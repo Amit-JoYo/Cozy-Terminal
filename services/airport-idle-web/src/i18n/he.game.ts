@@ -57,6 +57,7 @@ export const HE_GAME: Record<string, string> = {
   'SECURITY': 'בִּטָּחוֹן',
   'SHOPS & DINING': 'חֲנוּיוֹת וְאוֹכֶל',
   'GATES B1-B{n}  >>': '\u2066>>\u2069 שְׁעָרִים B1-B{n}',
+  'GATES C1-C{n}  >>': '\u2066>>\u2069 שְׁעָרִים C1-C{n}',
   'DEPARTURES': 'יְצִיאוֹת',
   'HANGAR': 'הַנְגָּר',
   'TOWER': 'מִגְדַּל בַּקָּרָה',

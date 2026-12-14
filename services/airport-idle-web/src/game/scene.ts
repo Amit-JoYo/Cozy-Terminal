@@ -87,9 +87,9 @@ export class GameScene extends Phaser.Scene {
   goView(name: ViewName) {
     const l = this.lay, c = this.cameras.main, fit = (x0: number, x1: number, y0: number, y1: number) => this.lookAt((x0 + x1) / 2, (y0 + y1) / 2, Math.min(c.width / (x1 - x0), c.height / (y1 - y0)));
     if (name === 'landside') fit(20, 700, 100, 1400);
-    else if (name === 'terminal') fit(300, l.term.x1 + 40, 320, 1180);
-    else if (name === 'gates') fit(l.term.x1 - 40, l.pier.x1 + 160, 230, 1270);
-    else if (name === 'runway') fit(l.tw.inX - 80, l.W, 40, 1460);
+    else if (name === 'terminal') fit(300, l.term.x1 + 40, Math.max(l.term.y0 - 10, l.PC - 430), Math.min(l.term.y1 + 10, l.PC + 430));
+    else if (name === 'gates') fit(l.term.x1 - 40, l.pier.x1 + 160, l.pier.y0 - 430, l.pier.y1 + 430);
+    else if (name === 'runway') fit(l.tw.inX - 80, l.W, 40, l.H - 40);
     else this.lookAt(l.W / 2, l.H / 2, this.minZoom());
   }
   private onMove(p: Phaser.Input.Pointer) {

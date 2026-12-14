@@ -4,3 +4,6 @@ dist
 .azure/.preview-temp
 .github/agents/
 .vscode/
+
+# throwaway dev scripts
+*.tmp.mjs

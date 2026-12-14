@@ -112,7 +112,7 @@ export class Renderer {
       const glow = (key: string, x: number, y: number, size: number, col = warm, k = .75) => { if (inV(x, y)) this.sp.put(key, tex, x, y, { depth: 21, blend: add, tint: col, alpha: a * k, scale: size / 64 }); };
       w.chk.srv.forEach((s, i) => glow('lc' + i, l.chkX + 4, s.y, 96, 0xbfe8ff, .55));
       w.sec.srv.forEach((s, i) => glow('ls' + i, l.laneX + 50, s.y, 150, 0xbfe8ff, .5));
-      w.shops.forEach(sp => { const sl = l.shops.find(z => z.def === sp.def)!; glow('lp' + sp.def!.id, sl.x, sl.top ? 372 : 1132, 150, warm, .85); });
+      w.shops.forEach(sp => { const sl = l.shops.find(z => z.def === sp.def)!; glow('lp' + sp.def!.id, sl.x, sl.by + (sl.top ? 36 : 32), 150, warm, .85); });
       w.gates.forEach(g => { const r = rotPt(l, g); glow('lg' + g.name, r.x, r.y, 120, 0xfff0c0, .7); });
       w.vehicles.forEach((v, i) => { for (const sx of [-1, 1]) glow('lv' + i + sx, v.x + sx * v.w * .32, v.y + v.h / 2 + 14, 54, 0xfff2c0, .9); });
       l.doors.forEach((y, i) => glow('ld' + i, l.term.x0 + 6, y, 64, warm, .4));
@@ -185,7 +185,7 @@ export class Renderer {
     if (w.pri) { lane('lp', l.laneX, l.priY, w.pri.srv[0], true); this.labels.put('pri', t('PRIORITY'), l.laneX + 52, l.priY - 22, { size: 10, color: '#8a6b1f' }); }
     else this.ghost('gp', l.laneX - 4, l.priY - 20, 112, 48, t('Priority Lane'), this.price('priority'), 'priority', k);
     for (const sl of l.shops) {
-      const d = sl.def, by = sl.top ? 336 : 1100, x = sl.x - 40, sp = w.shops.find(z => z.def === d);
+      const d = sl.def, by = sl.by, x = sl.x - 40, sp = w.shops.find(z => z.def === d);
       if (!sp) { this.ghost('gs' + d.id, x, by, 80, 64, t(d.name), this.price(d.id), d.id, k); continue; }
       this.sp.put('s' + d.id, shopTex(this.scene, d.id, d.col, sl.top), x - 3, by - 3, { origin: 0, depth: 1.2 });
       this.labels.put('sn' + d.id, t(d.name).toUpperCase(), sl.x, sl.top ? by + 22 : by + 46, { size: 9, color: d.col });
@@ -214,7 +214,7 @@ export class Renderer {
     l.stands.filter(s => !s.transfer).forEach((s, i) => {
       const g = w.gates[i];
       if (!g) {
-        const y0 = s.top ? 440 : 840, h0 = P(l, s, -122, -88), h1 = P(l, s, 70, -8);
+        const y0 = s.top ? s.py - 310 : s.py + 90, h0 = P(l, s, -122, -88), h1 = P(l, s, 70, -8);
         this.gSt.fillStyle(0x504632, .16); this.gSt.fillRect(Math.min(h0.x, h1.x), Math.min(h0.y, h1.y), Math.abs(h1.x - h0.x), Math.abs(h1.y - h0.y));
         const locked = i !== w.gates.length;
         this.ghost('gg' + i, s.gx - 100, y0 + 60, 200, 100, locked ? t('Gate {name} (locked)', { name: s.name }) : t('Gate {name}', { name: s.name }), locked ? t('open earlier gates first') : this.price('gate'), 'gate', k);
@@ -224,7 +224,7 @@ export class Renderer {
       const lp = P(l, g, -50, -102); this.pill('gp' + i, lp.x, lp.y, this.mid ? g.name : `${g.name} · ${stateTxt(g)}`, g.i === this.store.cabSel ? '#1F7A8C' : '#263544', k);
     });
     const ts = l.stands.find(s => s.transfer)!, a = w.arrival;
-    if (!a) { this.ghost('gtr', ts.gx - 100, ts.top ? 500 : 900, 200, 100, t('A1 · Transfer Hub'), this.price('transfer'), 'transfer', k); return; }
+    if (!a) { this.ghost('gtr', ts.gx - 100, (ts.top ? ts.py - 310 : ts.py + 90) + 60, 200, 100, t('A1 · Transfer Hub'), this.price('transfer'), 'transfer', k); return; }
     this.stand(a, a.state === 'deplane');
     const lp = P(l, a, -50, -102); this.pill('gpa', lp.x, lp.y, this.mid ? 'A1' : `A1 · ${stateTxt(a)}`, '#6a4c93', k);
   }

@@ -103,7 +103,7 @@ export function runArrival(w: World, dt: number) {
     a.emit -= dt;
     if (a.n > 0 && a.emit <= 0) {
       const d = doorPt(lay, a), p = w.newPax(d.x, d.y, a.party!, true);
-      w.walk(p, [rotPt(lay, a), P(lay, a, 60, -50), P(lay, a, 60, -8), ...w.transferRoute()], w.joinSec);
+      w.walk(p, [rotPt(lay, a), P(lay, a, 60, -50), P(lay, a, 60, -8), ...w.transferRoute(a)], w.joinSec);
       w.pax.push(p); a.n--; a.emit = .45;
     }
     if (a.n === 0 && a.emit < -1.2) a.state = 'closing';
